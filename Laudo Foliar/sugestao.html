@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solo & Companhia - Sugestão Agrícola Hortaliças</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- SheetJS for Excel Parsing -->
+    <script src="js/xlsx.full.min.js"></script>
+
+    <style>
+        /* CSS Variables for Clean Design */
+        :root {
+            --brand-green: #008744;
+            --brand-green-hover: #006b35;
+            --brand-green-light: rgba(0, 135, 68, 0.04);
+            --brand-green-border: rgba(0, 135, 68, 0.15);
+            --text-dark: #2d3748;
+            --text-muted: #718096;
+            --bg-light: #f7fafc;
+            --bg-border: #e2e8f0;
+            --sidebar-bg: #0f172a;
+            --sidebar-border: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Web Interface Header */
+        header {
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--sidebar-border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-logo svg {
+            color: #4ade80;
+            fill: currentColor;
+        }
+
+        .header-title h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-title h1 span {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            background-color: var(--brand-green);
+            border-radius: 9999px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .header-title p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        /* Sidebar Uploader & Tabbed Layout */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 380px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--sidebar-border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        /* Sidebar Tabs Header */
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--sidebar-border);
+            background-color: #0b0f19;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn:hover {
+            color: #cbd5e1;
+        }
+
+        .tab-btn.active {
+            color: #4ade80;
+            border-bottom-color: #4ade80;
+            background-color: rgba(74, 222, 128, 0.02);
+        }
+
+        /* Tab Panels */
+        .tab-panel {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .tab-panel.active {
+            display: flex;
+        }
+
+        .dropzone {
+            margin: 16px;
+            padding: 20px;
+            border: 2px dashed #334155;
+            border-radius: 12px;
+            background-color: rgba(30, 41, 59, 0.3);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .dropzone:hover {
+            border-color: var(--brand-green);
+            background-color: rgba(30, 41, 59, 0.6);
+        }
+
+        .dropzone i {
+            font-size: 1.5rem;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .dropzone span {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .dropzone p {
+            font-size: 0.65rem;
+            color: #64748b;
+        }
+
+        .btn-secondary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            margin: 0 16px 16px;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--brand-green);
+            color: #fff;
+            background-color: rgba(30, 41, 59, 0.6);
+        }
+
+        .sync-panel {
+            margin: 0 16px 16px;
+            padding: 12px;
+            background-color: rgba(30, 41, 59, 0.15);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sync-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+        }
+
+        .sync-input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .sync-input-group input {
+            flex: 1;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            color: #fff;
+            outline: none;
+        }
+
+        .sync-input-group input:focus {
+            border-color: var(--brand-green);
+        }
+
+        .sync-btn {
+            background-color: var(--brand-green);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .sync-btn:hover {
+            background-color: var(--brand-green-hover);
+        }
+
+        .search-container {
+            padding: 0 16px 12px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 0.75rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            background-color: rgba(30, 41, 59, 0.4);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px 12px 8px 30px;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: var(--brand-green);
+        }
+
+        .list-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 16px 16px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #64748b;
+        }
+
+        .empty-state i {
+            font-size: 2rem;
+            margin-bottom: 12px;
+            color: #334155;
+        }
+
+        .empty-state p {
+            font-size: 0.75rem;
+        }
+
+        /* Order card selection styling */
+        .order-card {
+            background-color: rgba(30, 41, 59, 0.2);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .order-card:hover {
+            background-color: rgba(30, 41, 59, 0.4);
+            border-color: rgba(0, 135, 68, 0.3);
+        }
+
+        .order-card.active {
+            border-color: var(--brand-green);
+            background-color: rgba(0, 135, 68, 0.05);
+            box-shadow: 0 0 0 1px var(--brand-green);
+        }
+
+        .order-header {
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .order-info {
+            flex: 1;
+            min-width: 0;
+            padding-right: 8px;
+        }
+
+        .order-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .order-tag {
+            font-size: 0.6rem;
+            font-weight: 700;
+            background-color: rgba(74, 222, 128, 0.1);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.2);
+            padding: 1px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .order-client {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        .sidebar-editor {
+            padding: 16px;
+            background-color: #090d16;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .editor-section-title {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #38bdf8;
+            margin-top: 4px;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .btn-preset {
+            background-color: #1e293b;
+            color: #38bdf8;
+            border: 1px solid #334155;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 0.6rem;
+            cursor: pointer;
+        }
+
+        .btn-preset:hover {
+            background-color: #38bdf8;
+            color: #0f172a;
+        }
+
+        .editor-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .editor-field label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        .editor-field input, .editor-field textarea {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 0.75rem;
+            color: #fff;
+            font-family: inherit;
+            outline: none;
+            width: 100%;
+        }
+
+        .editor-field input:focus, .editor-field textarea:focus {
+            border-color: var(--brand-green);
+        }
+
+        /* Table Builder Style inside Sidebar */
+        .table-builder {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.7rem;
+            color: #cbd5e1;
+            margin-top: 4px;
+        }
+
+        .table-builder th, .table-builder td {
+            padding: 6px;
+            border: 1px solid #334155;
+        }
+
+        .table-builder th {
+            background-color: #1e293b;
+            font-weight: 700;
+        }
+
+        .table-builder input {
+            background: transparent;
+            border: none;
+            padding: 2px;
+            width: 100%;
+            color: #fff;
+            outline: none;
+        }
+
+        .btn-row-action {
+            background: transparent;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .btn-add-row {
+            background-color: #1e293b;
+            color: #4ade80;
+            border: 1px dashed #334155;
+            border-radius: 6px;
+            padding: 6px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+        }
+
+        .btn-add-row:hover {
+            background-color: rgba(74, 222, 128, 0.05);
+            border-color: #4ade80;
+        }
+
+        /* Preview Workspace */
+        .workspace {
+            flex: 1;
+            background-color: #020617;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .action-bar {
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--sidebar-border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 56px;
+        }
+
+        .action-summary {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .action-summary strong {
+            color: #fff;
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background-color: var(--brand-green);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 135, 68, 0.1), 0 2px 4px -2px rgba(0, 135, 68, 0.1);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--brand-green-hover);
+            transform: translateY(-1px);
+        }
+
+        .preview-pane {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: start;
+        }
+
+        .preview-empty {
+            align-self: center;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .preview-empty .icon-box {
+            width: 72px;
+            height: 72px;
+            background-color: var(--sidebar-bg);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 2rem;
+            color: #475569;
+        }
+
+        .preview-empty h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            margin-bottom: 4px;
+        }
+
+        .preview-empty p {
+            font-size: 0.75rem;
+            max-width: 320px;
+            margin: 0 auto;
+        }
+
+        .preview-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .preview-header {
+            background-color: var(--sidebar-bg);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 8px;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.75rem;
+        }
+
+        .preview-header span {
+            color: #94a3b8;
+        }
+
+        .preview-header strong {
+            color: #fff;
+        }
+
+        /* ---------------------------------------------------- */
+        /* EXACT A4 PAGE STRUCTURE FOR PRINTING & RENDER */
+        /* ---------------------------------------------------- */
+        .a4-container {
+            width: 210mm;
+            height: 296.5mm; /* Safe height to prevent blank page spills */
+            background-color: #fff;
+            color: var(--text-dark);
+            padding: 12mm 10mm 10mm;
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top background stripe (glued to borders) */
+        .top-stripe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 8mm;
+            z-index: 20;
+            object-fit: fill;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Watermark bg leaf */
+        .watermark-bg {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 130mm;
+            height: 130mm;
+            opacity: 0.035;
+            z-index: 0;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Header area */
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .logo-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-box img {
+            width: 220px;
+            height: 52px;
+            object-fit: contain;
+        }
+
+        .header-divider {
+            width: 1.5px;
+            height: 44px;
+            background-color: #e2e8f0;
+            margin: 0 4px;
+        }
+
+        .header-title-box {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .header-title-main {
+            font-size: 11.5pt;
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .header-title-sub {
+            font-size: 10pt;
+            font-weight: 700;
+            color: #8da499;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Technical supervisor card */
+        .tecnica-card {
+            border: 1px dashed rgba(0, 135, 68, 0.4);
+            border-radius: 8px;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background-color: rgba(0, 135, 68, 0.015);
+            width: 300px;
+        }
+
+        .tecnica-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex: 1;
+        }
+
+        .tecnica-name {
+            font-size: 8.5pt;
+            font-weight: 700;
+            color: var(--brand-green);
+        }
+
+        .tecnica-title {
+            font-size: 7.5pt;
+            color: #4a5568;
+            font-weight: 500;
+            margin-top: 1px;
+        }
+
+        .tecnica-crea {
+            font-size: 7pt;
+            color: #718096;
+        }
+
+        .tecnica-signature {
+            width: 100px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .tecnica-signature img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Metadata Card (Redesigned box matching original image) */
+        .metadata-card {
+            background-color: #f4f8f5;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 135, 68, 0.1);
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px 16px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .meta-item i {
+            font-size: 10.5pt;
+            color: var(--brand-green);
+            flex-shrink: 0;
+            width: 16px;
+            text-align: center;
+        }
+
+        .meta-content {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .meta-lbl {
+            font-size: 9pt; /* Exact Size */
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            letter-spacing: -0.01em;
+        }
+
+        .meta-val {
+            font-size: 9.5pt;
+            font-weight: 550;
+            color: var(--text-dark);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 1px;
+        }
+
+        /* Title Bar above suggestions */
+        .recomendacao-title-bar {
+            background-color: var(--brand-green);
+            color: #fff;
+            font-size: 8.5pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+
+        /* Dynamic Table Style for Document recommendations */
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8.5pt;
+            color: var(--text-dark);
+            background-color: #fff;
+            text-align: center;
+        }
+
+        .doc-table th, .doc-table td {
+            border: 1px solid var(--brand-green-border);
+            padding: 4px 8px;
+        }
+
+        .doc-table th {
+            background-color: var(--brand-green-light);
+            color: var(--brand-green);
+            font-weight: 750;
+            text-transform: uppercase;
+            font-size: 8pt;
+        }
+
+        .doc-table-header {
+            background-color: var(--brand-green) !important;
+            color: #fff !important;
+            font-weight: 800 !important;
+            font-size: 9pt !important;
+            text-align: center !important;
+        }
+
+        .doc-table td {
+            font-weight: 500;
+        }
+
+        .doc-row-desc {
+            font-size: 8pt;
+            color: #4a5568;
+            margin-top: 5px;
+            text-align: left;
+            line-height: 1.3;
+        }
+
+        /* Recommendations Blocks (Vertical Stack) */
+        .rec-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex: 1;
+            position: relative;
+            z-index: 10;
+        }
+
+        .rec-block {
+            display: flex;
+            gap: 16px;
+            align-items: stretch;
+        }
+
+        .rec-left-panel {
+            width: 160px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .rec-circle-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1.5px solid var(--brand-green);
+            background-color: var(--brand-green-light);
+            color: var(--brand-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13pt;
+            margin-bottom: 6px;
+            box-shadow: 0 2px 4px rgba(0, 135, 68, 0.05);
+        }
+
+        .rec-label {
+            font-size: 9.5pt;
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            line-height: 1.2;
+        }
+
+        .rec-subtext {
+            font-size: 7.5pt;
+            color: #4a5568;
+            line-height: 1.35;
+            font-weight: 500;
+        }
+
+        .rec-right-panel {
+            flex-grow: 1;
+            border: 1px solid var(--brand-green-border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background-color: #fafcfb;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 72px;
+        }
+
+        /* Management bullet list styling */
+        .rec-bullet-list {
+            list-style: none;
+            padding-left: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .rec-bullet-list li {
+            font-size: 8.5pt;
+            color: var(--text-dark);
+            position: relative;
+            padding-left: 14px;
+            line-height: 1.35;
+            text-align: justify;
+            font-weight: 500;
+        }
+
+        .rec-bullet-list li::before {
+            content: "•";
+            color: var(--brand-green);
+            font-weight: bold;
+            font-size: 11pt;
+            position: absolute;
+            left: 0;
+            top: -2px;
+        }
+
+        /* Bottom Disclaimer Banner */
+        .disclaimer-banner {
+            border: 1.5px solid var(--brand-green-border);
+            border-radius: 10px;
+            background-color: var(--brand-green-light);
+            padding: 10px 14px;
+            margin-top: 14px;
+            margin-bottom: 14px;
+            display: grid;
+            grid-template-columns: 8fr 4fr;
+            gap: 20px;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .disclaimer-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 8pt;
+            color: var(--text-dark);
+            line-height: 1.4;
+            text-align: justify;
+            font-weight: 500;
+        }
+
+        .disclaimer-left i {
+            font-size: 14pt;
+            color: var(--brand-green);
+            flex-shrink: 0;
+        }
+
+        .disclaimer-right {
+            border-left: 1.5px solid var(--brand-green-border);
+            padding-left: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 8.5pt;
+            font-weight: 750;
+            color: var(--brand-green);
+        }
+
+        .disclaimer-right i {
+            font-size: 13pt;
+        }
+
+        /* Footer information at A4 Bottom */
+        .doc-footer-bar {
+            height: 32px;
+            background-color: var(--brand-green);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            font-size: 8.5pt;
+            font-weight: 600;
+            border-radius: 6px;
+            margin-top: auto;
+            position: relative;
+            z-index: 10;
+        }
+
+        .footer-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .footer-item i {
+            font-size: 9.5pt;
+        }
+
+        /* Hide elements during print */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Print-area is ALWAYS hidden on screen */
+        #print-area {
+            display: none;
+        }
+
+        /* ---------------------------------------------------- */
+        /* PRINT SPECIFIC STYLES */
+        /* ---------------------------------------------------- */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                color: var(--text-dark) !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            /* Hide all elements marked as non-printable */
+            .no-print {
+                display: none !important;
+            }
+            /* Display ONLY print-area during print */
+            #print-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 210mm;
+            }
+            .a4-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 9mm 10mm 8mm !important;
+                width: 210mm !important;
+                height: 296.5mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+                position: relative !important;
+                border-radius: 0 !important;
+            }
+            .a4-container:last-child {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header bar -->
+    <header class="no-print">
+        <div class="header-logo">
+            <div style="background-color: rgba(255,255,255,0.1); padding: 8px; border-radius: 8px;">
+                <svg width="24" height="24" viewBox="0 0 100 100">
+                    <path d="M50 90 C30 90 20 80 20 80 C20 80 20 60 50 60 C80 60 80 80 80 80 C80 80 70 90 50 90 Z" fill="#ffffff" opacity="0.3"/>
+                    <path d="M50 60 Q50 30 30 20 Q45 20 50 40 Q55 20 70 20 Q50 30 50 60 Z" fill="#ffffff"/>
+                    <path d="M50 60 Q50 40 40 30 Q50 35 50 60 Z" fill="#e1ede6"/>
+                </svg>
+            </div>
+            <div class="header-title">
+                <h1>Solo & Companhia <span>Hortaliças</span></h1>
+                <p>Prescrição e Sugestão de Adubação para Hortaliças</p>
+            </div>
+        </div>
+        
+        <div class="header-buttons">
+            <button onclick="document.getElementById('file-upload').click()" class="btn-primary">
+                <i class="fa-solid fa-file-excel"></i> Importar Planilha
+            </button>
+            <input type="file" id="file-upload" accept=".xlsx, .xlsm" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="no-print">
+
+        <!-- Sidebar / Selection Panel (Non-Printable) -->
+        <section class="sidebar no-print">
+            <!-- Sidebar Tabs -->
+            <div class="sidebar-tabs">
+                <button class="tab-btn active" id="tab-btn-orders" onclick="switchSidebarTab('orders')">
+                    <i class="fa-solid fa-list-check"></i> Pedidos
+                </button>
+                <button class="tab-btn" id="tab-btn-editor" onclick="switchSidebarTab('editor')">
+                    <i class="fa-solid fa-pen-to-square"></i> Recomendação
+                </button>
+            </div>
+
+            <!-- Tab 1: Pedidos List & Loaders -->
+            <div id="panel-orders" class="tab-panel active">
+                <!-- Manual Creation Button -->
+                <button onclick="createManualOrder()" class="btn-primary" style="margin: 16px 16px 0; background-color: #3b82f6; box-shadow: none; justify-content: center; width: calc(100% - 32px);">
+                    <i class="fa-solid fa-plus"></i> Criar Recomendação Manual
+                </button>
+                
+                <!-- Drop Zone -->
+                <div id="drop-zone" class="dropzone" onclick="document.getElementById('file-upload').click()" style="margin-top: 12px;">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Arrastar planilha aqui</span>
+                    <p>ou clique para procurar (.xlsm ou .xlsx)</p>
+                </div>
+
+                <!-- Download Model Spreadsheet -->
+                <a href="Template_Sugestoes_Agricolas.xlsx" download class="btn-secondary">
+                    <i class="fa-solid fa-download"></i> Baixar Planilha Modelo
+                </a>
+
+                <!-- Google Planilhas Sync Panel -->
+                <div class="sync-panel">
+                    <label class="sync-label">Sincronizar Planilha Google</label>
+                    <div class="sync-input-group">
+                        <input type="text" id="script-url-input" placeholder="Cole o link da Planilha..." />
+                        <button onclick="syncWithGoogleSheets()" class="sync-btn">
+                            <i class="fa-solid fa-sync" id="sync-icon"></i>
+                            <span>Sinc.</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search Filter -->
+                <div class="search-container">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" placeholder="Buscar pedido, interessado ou cultura..." oninput="filterOrders()" />
+                    </div>
+                </div>
+
+                <!-- Orders/Samples Tree list -->
+                <div class="list-container">
+                    <div id="list-empty-state" class="empty-state">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <p>Nenhuma planilha carregada</p>
+                    </div>
+
+                    <div id="orders-list" class="hidden" style="display: flex; flex-direction: column; gap: 8px;">
+                        <!-- Dynamic orders list will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Interactive Recommendations Editor -->
+            <div id="panel-editor" class="tab-panel">
+                <div class="sidebar-editor">
+                    <h3 class="editor-title"><i class="fa-solid fa-pen-to-square"></i> Recomendação por Pedido</h3>
+                    
+                    <!-- DADOS DO DOCUMENTO / CABEÇALHO -->
+                    <div class="editor-section-title">
+                        <span>Dados do Documento</span>
+                    </div>
+                    <div class="editor-field">
+                        <label>Interessado (Cliente)</label>
+                        <input type="text" id="edit-doc-cliente" oninput="updateDocumentField('cliente', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Propriedade</label>
+                        <input type="text" id="edit-doc-propriedade" oninput="updateDocumentField('propriedade', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Município</label>
+                        <input type="text" id="edit-doc-municipio" oninput="updateDocumentField('municipio', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Estado (UF)</label>
+                        <input type="text" id="edit-doc-estado" oninput="updateDocumentField('estado', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Cultura</label>
+                        <input type="text" id="edit-doc-cultura" oninput="updateDocumentField('cultura', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Data da Análise</label>
+                        <input type="text" id="edit-dt-analise" oninput="updateDocumentField('dtAnálise', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Data da Emissão</label>
+                        <input type="text" id="edit-dt-emissao" oninput="updateDocumentField('dtEmissao', this.value)" />
+                    </div>
+                    
+                    <!-- 1. CALAGEM -->
+                    <div class="editor-section-title">
+                        <span>1. Calagem</span>
+                    </div>
+                    <div class="editor-field">
+                        <label>Instrução / Descrição</label>
+                        <input type="text" id="edit-cal-desc" oninput="updateCalagem('desc', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Produto Sugerido</label>
+                        <input type="text" id="edit-cal-prod" oninput="updateCalagem('produto', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Dose Recomendada</label>
+                        <input type="text" id="edit-cal-dose" oninput="updateCalagem('dose', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Recomendação Técnica / Incorporação</label>
+                        <input type="text" id="edit-cal-text" oninput="updateCalagem('text', this.value)" />
+                    </div>
+
+                    <!-- 2. ADUBAÇÃO DE PLANTIO -->
+                    <div class="editor-section-title">
+                        <span>2. Adubação de Plantio</span>
+                        <button class="btn-preset" onclick="loadPlantioPreset()">Preset</button>
+                    </div>
+                    <div class="editor-field">
+                        <label>Descrição</label>
+                        <input type="text" id="edit-plan-desc" oninput="updatePlantioDesc(this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Tabela de Recomendação</label>
+                        <table class="table-builder" id="plantio-builder">
+                            <thead>
+                                <tr>
+                                    <th style="width: 25%;">Nutr.</th>
+                                    <th style="width: 25%;">Dose</th>
+                                    <th>Fontes Sugeridas</th>
+                                    <th style="width: 10%;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Dynamic row items -->
+                            </tbody>
+                        </table>
+                        <button class="btn-add-row" onclick="addPlantioRow()"><i class="fa-solid fa-plus"></i> Adicionar Nutriente</button>
+                    </div>
+
+                    <!-- 3. ADUBAÇÃO DE COBERTURA -->
+                    <div class="editor-section-title">
+                        <span>3. Adubação de Cobertura</span>
+                        <button class="btn-preset" onclick="loadCoberturaPreset()">Preset</button>
+                    </div>
+                    <div class="editor-field">
+                        <label>Descrição</label>
+                        <input type="text" id="edit-cob-desc" oninput="updateCoberturaDesc(this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Tabela de Recomendação</label>
+                        <table class="table-builder" id="cobertura-builder">
+                            <thead>
+                                <tr>
+                                    <th style="width: 25%;">Nutr.</th>
+                                    <th style="width: 25%;">Dose Total</th>
+                                    <th>Parcelamento</th>
+                                    <th style="width: 10%;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Dynamic row items -->
+                            </tbody>
+                        </table>
+                        <button class="btn-add-row" onclick="addCoberturaRow()"><i class="fa-solid fa-plus"></i> Adicionar Nutriente</button>
+                    </div>
+                    <div class="editor-field">
+                        <label>Fontes de Cobertura Sugeridas</label>
+                        <input type="text" id="edit-cob-sources" oninput="updateCoberturaSources(this.value)" />
+                    </div>
+
+                    <!-- 4. OBSERVAÇÕES DE MANEJO -->
+                    <div class="editor-section-title">
+                        <span>4. Observações de Manejo</span>
+                        <button class="btn-preset" onclick="loadObsPreset()">Preset</button>
+                    </div>
+                    <div class="editor-field" id="obs-builder-container">
+                        <label>Lista de Observações (Marcadores)</label>
+                        <!-- Dynamic observation inputs -->
+                    </div>
+                    <button class="btn-add-row" onclick="addObsRow()"><i class="fa-solid fa-plus"></i> Adicionar Observação</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Panel (Report Preview & Actions) -->
+        <section class="workspace">
+            <!-- Selection Summary & Actions bar -->
+            <div id="action-bar" class="action-bar no-print hidden">
+                <div class="action-summary">
+                    <span id="selected-summary-text">Nenhum laudo selecionado</span>
+                </div>
+                <div class="action-buttons">
+                    <button onclick="printSelected()" class="btn-primary">
+                        <i class="fa-solid fa-print"></i> Imprimir Selecionados
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Workspace -->
+            <div class="preview-pane">
+                <!-- App empty state -->
+                <div id="preview-empty-state" class="preview-empty">
+                    <div class="icon-box">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                    </div>
+                    <h3>Aguardando Importação</h3>
+                    <p>Carregue a planilha Excel ao lado para gerar e emitir as sugestões agrícolas.</p>
+                </div>
+
+                <!-- Report container wrapper -->
+                <div id="report-preview-wrapper" class="preview-wrapper hidden">
+                    <div class="preview-header no-print">
+                        <div>
+                            <span>Visualizando Pedido:</span>
+                            <strong id="previewing-sample-name">Pedido #</strong>
+                        </div>
+                    </div>
+
+                    <!-- Single Report A4 Sheet -->
+                    <div id="single-report-preview">
+                        <!-- Dynamic A4 content gets loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Hidden Printable Area (Used during print trigger only) -->
+    <div id="print-area"></div>
+
+    <script>
+        // Application State
+        let appData = {
+            orders: {},     // keyed by pedidoId -> order data object
+            activeOrderId: null,
+            selectedOrders: {}, // pedidoId -> boolean
+            signature: {
+                name: "Laercia L. Moura Ferreira",
+                title: "Eng. Agrônoma",
+                crea: "CREA-GO 8903/D"
+            }
+        };
+
+        // Standard presets for Hortaliças
+        const PRESETS = {
+            plantio: [
+                { nutr: 'P₂O₅', dose: '120 - 180', fonte: 'MAP ou Superfosfato Triplo' },
+                { nutr: 'K₂O', dose: '60 - 80', fonte: 'Cloreto de Potássio' },
+                { nutr: 'N', dose: '20 - 30', fonte: 'Sulfato de Amônio ou Ureia' },
+                { nutr: 'S', dose: '20 - 30', fonte: 'Gesso agrícola ou Sulfato de Amônio' },
+                { nutr: 'B', dose: '1 - 2', fonte: 'Ácido bórico ou Ulexita' },
+                { nutr: 'Zn', dose: '3 - 5', fonte: 'Sulfato de Zinco' }
+            ],
+            cobertura: [
+                { nutr: 'N', dose: '80 - 150', parcel: '3 a 6 aplicações' },
+                { nutr: 'K₂O', dose: '40 - 80', parcel: 'Parcela junto com as aplicações de N' }
+            ],
+            observacoes: [
+                "Priorizar a correção do fósforo, principal nutriente limitante da área.",
+                "Complementar a adubação com boro, zinco e enxofre.",
+                "Parcelar as aplicações de nitrogênio e potássio durante o ciclo da cultura.",
+                "Manter irrigação adequada e utilizar cobertura do solo para conservar a umidade.",
+                "Realizar nova análise de solo após o ciclo de cultivo para ajustes na adubação."
+            ]
+        };
+
+        // Manual Recommendation Creation
+        function createManualOrder() {
+            const manualId = "MANUAL-" + (Object.keys(appData.orders).length + 1);
+            appData.orders[manualId] = {
+                pedidoId: manualId,
+                cliente: "Novo Cliente",
+                propriedade: "Nova Propriedade",
+                municipio: "Goiânia",
+                estado: "GO",
+                talhoes: ["Talhão 1"],
+                cultura: "Hortaliças",
+                variedade: "Variedade 1",
+                dtAnálise: new Date().toLocaleDateString('pt-BR'),
+                dtEmissao: new Date().toLocaleDateString('pt-BR'),
+                sugestoes: {
+                    meta: '***',
+                    cal: {
+                        desc: 'Elevar a saturação por bases para aprox. 75%.',
+                        produto: 'Calcário dolomítico (PRNT ≥ 80%)',
+                        dose: '1,0 a 1,5 t/ha',
+                        text: 'Aplicar e incorporar na camada de 0–20 cm, cerca de 30 dias antes do plantio.'
+                    },
+                    plantio: {
+                        desc: 'Aplicar no sulco ou canteiro e incorporar antes do plantio.',
+                        table: JSON.parse(JSON.stringify(PRESETS.plantio))
+                    },
+                    cobertura: {
+                        desc: 'Parcelar durante o ciclo da cultura conforme desenvolvimento.',
+                        table: JSON.parse(JSON.stringify(PRESETS.cobertura)),
+                        sources: 'Ureia, Sulfato de Amônio, Nitrato de Cálcio e Cloreto de Potássio.'
+                    },
+                    observacoes: [...PRESETS.observacoes]
+                }
+            };
+            
+            // Render list and set active
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+            renderOrdersList();
+            setActiveOrder(manualId);
+        }
+
+        // Sidebar Tab Switching
+        function switchSidebarTab(tabName) {
+            if (tabName === 'editor' && !appData.activeOrderId) {
+                alert('Selecione um pedido na aba "Pedidos" ou clique em "Criar Recomendação Manual" para começar a editar!');
+                return;
+            }
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.id === `tab-btn-${tabName}`) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                if (panel.id === `panel-${tabName}`) panel.classList.add('active');
+                else panel.classList.remove('active');
+            });
+        }
+
+        // Drag & Drop events setup
+        const dropZone = document.getElementById('drop-zone');
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = 'var(--brand-green)';
+                dropZone.style.backgroundColor = 'rgba(30, 41, 59, 0.6)';
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = '#334155';
+                dropZone.style.backgroundColor = 'rgba(30, 41, 59, 0.3)';
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                const input = document.getElementById('file-upload');
+                input.files = files;
+                handleFileSelect({ target: input });
+            }
+        });
+
+        // Date helper
+        function parseExcelDate(serial) {
+            if (!serial) return '***';
+            if (serial instanceof Date) {
+                return serial.toLocaleDateString('pt-BR');
+            }
+            if (typeof serial === 'number') {
+                const date = new Date((serial - 25569) * 86400 * 1000);
+                return date.toLocaleDateString('pt-BR');
+            }
+            return serial.toString();
+        }
+
+        // Dropzone status helper
+        function resetUploadZone() {
+            dropZone.innerHTML = `
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>Arrastar planilha aqui</span>
+                <p>ou clique para procurar (.xlsm ou .xlsx)</p>
+            `;
+            document.getElementById('list-empty-state').classList.remove('hidden');
+            document.getElementById('orders-list').classList.add('hidden');
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('preview-empty-state').classList.remove('hidden');
+            document.getElementById('report-preview-wrapper').classList.add('hidden');
+        }
+
+        function renderDropZoneUploaded(filename) {
+            dropZone.innerHTML = `
+                <div style="background-color: rgba(74, 222, 128, 0.1); padding: 8px; border-radius: 50%; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; color: #4ade80;">
+                    <i class="fa-solid fa-circle-check" style="margin: 0; font-size: 1.2rem;"></i>
+                </div>
+                <span class="block truncate" style="max-width: 280px; margin: 0 auto;" title="${filename}">${filename}</span>
+                <p style="color: #4ade80; font-weight: 600; margin-top: 4px;">Carregado</p>
+            `;
+        }
+
+        // File loading handling
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            dropZone.innerHTML = `
+                <div class="animate-spin" style="color: var(--brand-green); margin-bottom: 8px; font-size: 1.5rem;">
+                    <i class="fa-solid fa-spinner"></i>
+                </div>
+                <span>Processando dados...</span>
+            `;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+
+                    const isOldFormat = workbook.Sheets['DADOS DO PEDIDO'] !== undefined;
+                    let rowsDados = null;
+
+                    if (isOldFormat) {
+                        const wsDados = workbook.Sheets['DADOS DO PEDIDO'];
+                        if (!wsDados) {
+                            alert('A planilha no formato antigo deve conter a aba "DADOS DO PEDIDO"!');
+                            resetUploadZone();
+                            return;
+                        }
+                        rowsDados = XLSX.utils.sheet_to_json(wsDados, { header: 1, defval: null });
+                    } else {
+                        const wsSingle = workbook.Sheets[workbook.SheetNames[0]];
+                        if (!wsSingle) {
+                            alert('A planilha importada está vazia!');
+                            resetUploadZone();
+                            return;
+                        }
+                        rowsDados = XLSX.utils.sheet_to_json(wsSingle, { header: 1, defval: null });
+                    }
+
+                    processSpreadsheetData(rowsDados, file.name);
+
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao processar arquivo: ' + err.message);
+                    resetUploadZone();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processSpreadsheetData(rowsDados, sourceLabel) {
+            appData.orders = {};
+            appData.selectedOrders = {};
+
+            const headers = rowsDados[0].map(h => (h || "").toString().trim().toUpperCase());
+            
+            // Map column names to indices
+            const colMap = {
+                laborId: headers.indexOf("N LABOR"),
+                pedido: headers.indexOf("PEDIDO"),
+                cliente: headers.indexOf("PROPRIETÁRIO"),
+                propriedade: headers.indexOf("PROPRIEDADE"),
+                municipio: headers.indexOf("MUNICÍPIO"),
+                estado: headers.indexOf("ESTADO"),
+                talhao: headers.indexOf("TALHÃO"),
+                cultura: headers.indexOf("CULTURA"),
+                variedade: headers.indexOf("VARIEDADE"),
+                dtEntrada: headers.indexOf("DT. ENTRADA"),
+                dtColeta: headers.indexOf("DT. COLETA"),
+                dtEmissao: headers.indexOf("DT. EMISSÃO"),
+                
+                meta: headers.indexOf("META DE PRODUTIVIDADE"),
+                calagem: headers.indexOf("CALAGEM E GESSAGEM"),
+                plantio: headers.indexOf("ADUBAÇÃO DE PLANTIO"),
+                cobertura: headers.indexOf("ADUBAÇÃO DE COBERTURA"),
+                observacoes: headers.indexOf("OBSERVAÇÕES DE MANEJO")
+            };
+
+            const isNewFormat = colMap.calagem !== -1;
+            
+            for (let i = 1; i < rowsDados.length; i++) {
+                const row = rowsDados[i];
+                if (!row || !row[0]) continue;
+
+                // Load row data
+                const laborId = row[colMap.laborId !== -1 ? colMap.laborId : 0] ? row[colMap.laborId !== -1 ? colMap.laborId : 0].toString().trim() : '***';
+                const pedidoId = row[colMap.pedido !== -1 ? colMap.pedido : 13] ? row[colMap.pedido !== -1 ? colMap.pedido : 13].toString().trim() : '***';
+                const talhao = row[colMap.talhao !== -1 ? colMap.talhao : 6] ? row[colMap.talhao !== -1 ? colMap.talhao : 6].toString().trim() : '***';
+
+                // We aggregate samples by order ID (pedidoId)
+                if (!appData.orders[pedidoId]) {
+                    // Try to restore saved recommendations from localStorage
+                    const saved = localStorage.getItem(`sugestao_pedido_${pedidoId}`);
+                    let sugestoes = null;
+                    if (saved) {
+                        try {
+                            sugestoes = JSON.parse(saved);
+                        } catch (err) {
+                            console.error(err);
+                        }
+                    }
+
+                    // Default recommendations
+                    if (!sugestoes) {
+                        sugestoes = {
+                            meta: isNewFormat && row[colMap.meta] ? row[colMap.meta].toString().trim() : '***',
+                            cal: {
+                                desc: 'Elevar a saturação por bases para aprox. 75%.',
+                                produto: 'Calcário dolomítico (PRNT ≥ 80%)',
+                                dose: '1,0 a 1,5 t/ha',
+                                text: 'Aplicar e incorporar na camada de 0–20 cm, cerca de 30 dias antes do plantio.'
+                            },
+                            plantio: {
+                                desc: 'Aplicar no sulco ou canteiro e incorporar antes do plantio.',
+                                table: JSON.parse(JSON.stringify(PRESETS.plantio))
+                            },
+                            cobertura: {
+                                desc: 'Parcelar durante o ciclo da cultura conforme desenvolvimento.',
+                                table: JSON.parse(JSON.stringify(PRESETS.cobertura)),
+                                sources: 'Ureia, Sulfato de Amônio, Nitrato de Cálcio e Cloreto de Potássio.'
+                            },
+                            observacoes: [...PRESETS.observacoes]
+                        };
+
+                        // Dynamic cell parsing for structured spreadsheet inputs
+                        if (isNewFormat) {
+                            // 1. Calagem Cell: "Produto | Dose | Instruções | Descrição"
+                            const calVal = row[colMap.calagem] ? row[colMap.calagem].toString().trim() : '';
+                            if (calVal) {
+                                const parts = calVal.split('|').map(p => p.trim());
+                                if (parts.length >= 1 && parts[0]) sugestoes.cal.produto = parts[0];
+                                if (parts.length >= 2 && parts[1]) sugestoes.cal.dose = parts[1];
+                                if (parts.length >= 3 && parts[2]) sugestoes.cal.text = parts[2];
+                                if (parts.length >= 4 && parts[3]) sugestoes.cal.desc = parts[3];
+                            }
+
+                            // 2. Plantio Cell: "Nutriente: Dose (Fontes); Nutriente: Dose (Fontes)..."
+                            const planVal = row[colMap.plantio] ? row[colMap.plantio].toString().trim() : '';
+                            if (planVal) {
+                                const rows = planVal.split(/[;\n]+/).map(r => r.trim()).filter(r => r);
+                                const parsedTable = [];
+                                rows.forEach(r => {
+                                    const match = r.match(/^([^:]+):\s*([^(]+)\s*\(([^)]+)\)$/);
+                                    if (match) {
+                                        parsedTable.push({
+                                            nutr: match[1].trim(),
+                                            dose: match[2].trim(),
+                                            fonte: match[3].trim()
+                                        });
+                                    }
+                                });
+                                if (parsedTable.length > 0) {
+                                    sugestoes.plantio.table = parsedTable;
+                                }
+                            }
+
+                            // 3. Cobertura Cell: "Nutriente: Dose (Parcelamento); ... | Fontes"
+                            const cobVal = row[colMap.cobertura] ? row[colMap.cobertura].toString().trim() : '';
+                            if (cobVal) {
+                                const mainParts = cobVal.split('|').map(p => p.trim());
+                                const tablePart = mainParts[0];
+                                const sourcesPart = mainParts[1] || '';
+                                if (sourcesPart) sugestoes.cobertura.sources = sourcesPart;
+
+                                if (tablePart) {
+                                    const rows = tablePart.split(/[;\n]+/).map(r => r.trim()).filter(r => r);
+                                    const parsedTable = [];
+                                    rows.forEach(r => {
+                                        const match = r.match(/^([^:]+):\s*([^(]+)\s*\(([^)]+)\)$/);
+                                        if (match) {
+                                            parsedTable.push({
+                                                nutr: match[1].trim(),
+                                                dose: match[2].trim(),
+                                                parcel: match[3].trim()
+                                            });
+                                        }
+                                    });
+                                    if (parsedTable.length > 0) {
+                                        sugestoes.cobertura.table = parsedTable;
+                                    }
+                                }
+                            }
+
+                            // 4. Observações Cell: Split by bullet character, dash or semicolon/newlines
+                            const obsVal = row[colMap.observacoes] ? row[colMap.observacoes].toString().trim() : '';
+                            if (obsVal) {
+                                const bullets = obsVal.split(/[•\n;-]+/).map(b => b.trim()).filter(b => b);
+                                if (bullets.length > 0) {
+                                    sugestoes.observacoes = bullets;
+                                }
+                            }
+                        }
+                    }
+
+                    appData.orders[pedidoId] = {
+                        pedidoId: pedidoId,
+                        cliente: row[colMap.cliente !== -1 ? colMap.cliente : 1] ? row[colMap.cliente !== -1 ? colMap.cliente : 1].toString().trim() : '***',
+                        propriedade: row[colMap.propriedade !== -1 ? colMap.propriedade : 2] ? row[colMap.propriedade !== -1 ? colMap.propriedade : 2].toString().trim() : '***',
+                        municipio: row[colMap.municipio !== -1 ? colMap.municipio : 3] ? row[colMap.municipio !== -1 ? colMap.municipio : 3].toString().trim() : '***',
+                        estado: row[colMap.estado !== -1 ? colMap.estado : 4] ? row[colMap.estado !== -1 ? colMap.estado : 4].toString().trim() : '***',
+                        talhoes: [talhao],
+                        cultura: row[colMap.cultura !== -1 ? colMap.cultura : 7] ? row[colMap.cultura !== -1 ? colMap.cultura : 7].toString().trim() : '***',
+                        variedade: row[colMap.variedade !== -1 ? colMap.variedade : 9] ? row[colMap.variedade !== -1 ? colMap.variedade : 9].toString().trim() : '***',
+                        dtAnálise: parseExcelDate(row[colMap.dtColeta !== -1 ? colMap.dtColeta : 11]),
+                        dtEmissao: parseExcelDate(row[colMap.dtEmissao !== -1 ? colMap.dtEmissao : 12]),
+                        sugestoes: sugestoes
+                    };
+                } else {
+                    // Accumulate talhao names
+                    if (!appData.orders[pedidoId].talhoes.includes(talhao)) {
+                        appData.orders[pedidoId].talhoes.push(talhao);
+                    }
+                }
+            }
+
+            renderDropZoneUploaded(sourceLabel);
+            renderOrdersList();
+            filterOrders();
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+        }
+
+        // Render Sidebar List
+        function renderOrdersList() {
+            const listContainer = document.getElementById('orders-list');
+            listContainer.innerHTML = '';
+
+            const orderKeys = Object.keys(appData.orders).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+
+            orderKeys.forEach(orderId => {
+                const order = appData.orders[orderId];
+                const isSelected = appData.selectedOrders[orderId] ? 'checked' : '';
+                const isActive = appData.activeOrderId === orderId ? 'active' : '';
+
+                const orderCard = document.createElement('div');
+                orderCard.className = `order-card ${isActive}`;
+                orderCard.setAttribute('data-order-id', orderId);
+                orderCard.setAttribute('data-client', order.cliente);
+                orderCard.setAttribute('data-crop', order.cultura);
+                orderCard.onclick = () => setActiveOrder(orderId);
+
+                orderCard.innerHTML = `
+                    <div class="order-header">
+                        <div class="order-info">
+                            <div class="order-title">
+                                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="event.stopPropagation();">
+                                    <input type="checkbox" ${isSelected} class="sample-checkbox" onchange="handleOrderCheckboxClick('${orderId}', this.checked)">
+                                    <span>Pedido #${orderId}</span>
+                                </label>
+                                <span class="order-tag">${order.cultura}</span>
+                            </div>
+                            <div class="order-client">
+                                <i class="fa-regular fa-user" style="margin-right: 4px;"></i>${order.cliente}
+                                <span style="margin: 0 4px; color: #475569;">•</span>
+                                <i class="fa-solid fa-location-dot" style="margin-right: 4px;"></i>${order.propriedade}
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right" style="font-size: 0.7rem; color: #64748b;"></i>
+                    </div>
+                `;
+
+                listContainer.appendChild(orderCard);
+            });
+        }
+
+        // Sidebar search filter
+        function filterOrders() {
+            const query = document.getElementById('search-input').value.toUpperCase().trim();
+            const cards = document.querySelectorAll('.order-card');
+
+            cards.forEach(card => {
+                const orderId = card.getAttribute('data-order-id').toUpperCase();
+                const client = card.getAttribute('data-client').toUpperCase();
+                const crop = card.getAttribute('data-crop').toUpperCase();
+
+                if (!query || orderId.includes(query) || client.includes(query) || crop.includes(query)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function handleOrderCheckboxClick(orderId, isChecked) {
+            appData.selectedOrders[orderId] = isChecked;
+            updateActionBar();
+        }
+
+        function updateActionBar() {
+            const selectedIds = Object.keys(appData.selectedOrders).filter(id => appData.selectedOrders[id]);
+            const actionBar = document.getElementById('action-bar');
+            const summaryText = document.getElementById('selected-summary-text');
+
+            if (selectedIds.length > 0) {
+                actionBar.classList.remove('hidden');
+                summaryText.innerHTML = `
+                    <i class="fa-solid fa-circle-check" style="color: #4ade80; margin-right: 6px;"></i>
+                    <strong>${selectedIds.length}</strong> ${selectedIds.length === 1 ? 'sugestão selecionada' : 'sugestões selecionadas'} para impressão
+                `;
+            } else {
+                actionBar.classList.add('hidden');
+            }
+        }
+
+        // Set Active Order and Load Editor Form
+        function setActiveOrder(orderId) {
+            appData.activeOrderId = orderId;
+            const order = appData.orders[orderId];
+            if (!order) return;
+
+            // Highlight active card
+            document.querySelectorAll('.order-card').forEach(card => {
+                if (card.getAttribute('data-order-id') === orderId) card.classList.add('active');
+                else card.classList.remove('active');
+            });
+
+            document.getElementById('previewing-sample-name').textContent = `Pedido #${order.pedidoId} (${order.cliente})`;
+
+            // Load Values to Editor
+            document.getElementById('edit-doc-cliente').value = order.cliente || '';
+            document.getElementById('edit-doc-propriedade').value = order.propriedade || '';
+            document.getElementById('edit-doc-municipio').value = order.municipio || '';
+            document.getElementById('edit-doc-estado').value = order.estado || '';
+            document.getElementById('edit-doc-cultura').value = order.cultura || '';
+            document.getElementById('edit-dt-analise').value = order.dtAnálise || '';
+            document.getElementById('edit-dt-emissao').value = order.dtEmissao || '';
+
+            document.getElementById('edit-cal-desc').value = order.sugestoes.cal.desc;
+            document.getElementById('edit-cal-prod').value = order.sugestoes.cal.produto;
+            document.getElementById('edit-cal-dose').value = order.sugestoes.cal.dose;
+            document.getElementById('edit-cal-text').value = order.sugestoes.cal.text;
+            
+            document.getElementById('edit-plan-desc').value = order.sugestoes.plantio.desc;
+            document.getElementById('edit-cob-desc').value = order.sugestoes.cobertura.desc;
+            document.getElementById('edit-cob-sources').value = order.sugestoes.cobertura.sources;
+
+            renderPlantioBuilder();
+            renderCoberturaBuilder();
+            renderObsBuilder();
+            
+            renderA4Preview();
+
+            // Toggle screens
+            document.getElementById('preview-empty-state').classList.add('hidden');
+            document.getElementById('report-preview-wrapper').classList.remove('hidden');
+            
+            // Switch sidebar tab to the editor
+            switchSidebarTab('editor');
+        }
+
+        // Save current active suggestions state in memory and localStorage
+        function saveSuggestions() {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            localStorage.setItem(`sugestao_pedido_${order.pedidoId}`, JSON.stringify(order.sugestoes));
+            renderA4Preview();
+        }
+
+        // Document Field Handlers
+        function updateDocumentField(field, value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId][field] = value;
+            saveSuggestions();
+        }
+
+        // 1. Calagem Form Handlers
+        function updateCalagem(field, value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cal[field] = value;
+            saveSuggestions();
+        }
+
+        // 2. Plantio Table Builder
+        function updatePlantioDesc(value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.plantio.desc = value;
+            saveSuggestions();
+        }
+
+        function renderPlantioBuilder() {
+            const container = document.querySelector('#plantio-builder tbody');
+            container.innerHTML = '';
+            
+            const table = appData.orders[appData.activeOrderId].sugestoes.plantio.table;
+            table.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="text" value="${row.nutr}" oninput="updatePlantioCell(${idx}, 'nutr', this.value)" style="font-weight:700;" /></td>
+                    <td><input type="text" value="${row.dose}" oninput="updatePlantioCell(${idx}, 'dose', this.value)" /></td>
+                    <td><input type="text" value="${row.fonte}" oninput="updatePlantioCell(${idx}, 'fonte', this.value)" /></td>
+                    <td style="text-align:center;"><button class="btn-row-action" onclick="deletePlantioRow(${idx})"><i class="fa-solid fa-trash-can"></i></button></td>
+                `;
+                container.appendChild(tr);
+            });
+        }
+
+        function updatePlantioCell(idx, field, value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.plantio.table[idx][field] = value;
+            saveSuggestions();
+        }
+
+        function addPlantioRow() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.plantio.table.push({ nutr: '', dose: '', fonte: '' });
+            renderPlantioBuilder();
+            saveSuggestions();
+        }
+
+        function deletePlantioRow(idx) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.plantio.table.splice(idx, 1);
+            renderPlantioBuilder();
+            saveSuggestions();
+        }
+
+        function loadPlantioPreset() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.plantio.table = JSON.parse(JSON.stringify(PRESETS.plantio));
+            renderPlantioBuilder();
+            saveSuggestions();
+        }
+
+        // 3. Cobertura Table Builder
+        function updateCoberturaDesc(value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.desc = value;
+            saveSuggestions();
+        }
+
+        function updateCoberturaSources(value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.sources = value;
+            saveSuggestions();
+        }
+
+        function renderCoberturaBuilder() {
+            const container = document.querySelector('#cobertura-builder tbody');
+            container.innerHTML = '';
+
+            const table = appData.orders[appData.activeOrderId].sugestoes.cobertura.table;
+            table.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="text" value="${row.nutr}" oninput="updateCoberturaCell(${idx}, 'nutr', this.value)" style="font-weight:700;" /></td>
+                    <td><input type="text" value="${row.dose}" oninput="updateCoberturaCell(${idx}, 'dose', this.value)" /></td>
+                    <td><input type="text" value="${row.parcel}" oninput="updateCoberturaCell(${idx}, 'parcel', this.value)" /></td>
+                    <td style="text-align:center;"><button class="btn-row-action" onclick="deleteCoberturaRow(${idx})"><i class="fa-solid fa-trash-can"></i></button></td>
+                `;
+                container.appendChild(tr);
+            });
+        }
+
+        function updateCoberturaCell(idx, field, value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.table[idx][field] = value;
+            saveSuggestions();
+        }
+
+        function addCoberturaRow() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.table.push({ nutr: '', dose: '', parcel: '' });
+            renderCoberturaBuilder();
+            saveSuggestions();
+        }
+
+        function deleteCoberturaRow(idx) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.table.splice(idx, 1);
+            renderCoberturaBuilder();
+            saveSuggestions();
+        }
+
+        function loadCoberturaPreset() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.cobertura.table = JSON.parse(JSON.stringify(PRESETS.cobertura));
+            renderCoberturaBuilder();
+            saveSuggestions();
+        }
+
+        // 4. Observações List Builder
+        function renderObsBuilder() {
+            const container = document.getElementById('obs-builder-container');
+            container.innerHTML = '<label>Observações de Manejo (Marcadores)</label>';
+
+            const list = appData.orders[appData.activeOrderId].sugestoes.observacoes;
+            list.forEach((obs, idx) => {
+                const div = document.createElement('div');
+                div.className = 'sync-input-group';
+                div.style.marginBottom = '6px';
+                div.innerHTML = `
+                    <input type="text" value="${obs}" oninput="updateObsCell(${idx}, this.value)" />
+                    <button class="btn-row-action" style="padding:6px; background-color:#1e293b; border:1px solid #334155; border-radius:6px;" onclick="deleteObsRow(${idx})"><i class="fa-solid fa-trash-can"></i></button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateObsCell(idx, value) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.observacoes[idx] = value;
+            saveSuggestions();
+        }
+
+        function addObsRow() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.observacoes.push('');
+            renderObsBuilder();
+            saveSuggestions();
+        }
+
+        function deleteObsRow(idx) {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.observacoes.splice(idx, 1);
+            renderObsBuilder();
+            saveSuggestions();
+        }
+
+        function loadObsPreset() {
+            if (!appData.activeOrderId) return;
+            appData.orders[appData.activeOrderId].sugestoes.observacoes = [...PRESETS.observacoes];
+            renderObsBuilder();
+            saveSuggestions();
+        }
+
+        // Render PDF HTML
+        function renderReportHTML(order) {
+            // Render Calagem Recommendation Table
+            const calTableHTML = `
+                <table class="doc-table">
+                    <thead>
+                        <tr>
+                            <th colspan="2" class="doc-table-header">Recomendação</th>
+                        </tr>
+                        <tr style="background-color: var(--brand-green-light); color: var(--brand-green);">
+                            <th style="width: 50%; font-weight:750; border: 1px solid var(--brand-green-border);">Produto</th>
+                            <th style="font-weight:750; border: 1px solid var(--brand-green-border);">Dose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:550;">${order.sugestoes.cal.produto}</td>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:700; color: var(--brand-green);">${order.sugestoes.cal.dose}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="doc-row-desc"><strong>Aplicação:</strong> ${order.sugestoes.cal.text}</div>
+            `;
+
+            // Render Plantio Table Rows
+            let plantioRows = '';
+            order.sugestoes.plantio.table.forEach(row => {
+                if (row.nutr || row.dose || row.fonte) {
+                    plantioRows += `
+                        <tr>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:700;">${row.nutr}</td>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:700; color: var(--brand-green);">${row.dose}</td>
+                            <td style="border: 1px solid var(--brand-green-border); text-align: left; font-size:8pt;">${row.fonte}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            const plantioTableHTML = `
+                <table class="doc-table">
+                    <thead>
+                        <tr style="background-color: var(--brand-green-light); color: var(--brand-green);">
+                            <th style="width: 20%; font-weight:750; border: 1px solid var(--brand-green-border);">Nutriente</th>
+                            <th style="width: 25%; font-weight:750; border: 1px solid var(--brand-green-border);">Dose (kg/ha)</th>
+                            <th style="font-weight:750; border: 1px solid var(--brand-green-border);">Fontes Sugeridas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${plantioRows || '<tr><td colspan="3" style="color:var(--text-muted);">Nenhum nutriente adicionado</td></tr>'}
+                    </tbody>
+                </table>
+            `;
+
+            // Render Cobertura Table Rows
+            let coberturaRows = '';
+            order.sugestoes.cobertura.table.forEach(row => {
+                if (row.nutr || row.dose || row.parcel) {
+                    coberturaRows += `
+                        <tr>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:700;">${row.nutr}</td>
+                            <td style="border: 1px solid var(--brand-green-border); font-weight:700; color: var(--brand-green);">${row.dose}</td>
+                            <td style="border: 1px solid var(--brand-green-border); text-align: left; font-size:8pt;">${row.parcel}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            const coberturaTableHTML = `
+                <table class="doc-table">
+                    <thead>
+                        <tr style="background-color: var(--brand-green-light); color: var(--brand-green);">
+                            <th style="width: 20%; font-weight:750; border: 1px solid var(--brand-green-border);">Nutriente</th>
+                            <th style="width: 25%; font-weight:750; border: 1px solid var(--brand-green-border);">Dose Total (kg/ha)</th>
+                            <th style="font-weight:750; border: 1px solid var(--brand-green-border);">Parcelamento <span style="font-size:7.5px; font-weight:normal; text-transform:none;">(sugestão)</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${coberturaRows || '<tr><td colspan="3" style="color:var(--text-muted);">Nenhum nutriente adicionado</td></tr>'}
+                    </tbody>
+                </table>
+                <div class="doc-row-desc"><strong>Fontes sugeridas:</strong> ${order.sugestoes.cobertura.sources}</div>
+            `;
+
+            // Render Observações Bullets
+            let obsHTML = '';
+            order.sugestoes.observacoes.forEach(obs => {
+                if (obs.trim()) {
+                    obsHTML += `<li>${obs}</li>`;
+                }
+            });
+
+            return `
+                <div class="a4-container">
+                    <!-- Top border bar stripe -->
+                    <img src="img/topo_barra.png" class="top-stripe" alt="Barra Superior">
+                    
+                    <!-- Watermark bg leaf -->
+                    <img src="img/folha_marca_agua.png" class="watermark-bg" alt="Marca D'água">
+
+                    <!-- Header -->
+                    <div class="doc-header">
+                        <div class="logo-box">
+                            <img src="img/logo.png" alt="Logo">
+                            <div class="header-divider"></div>
+                            <div class="header-title-box">
+                                <span class="header-title-main">Sugestão de Adubação</span>
+                                <span class="header-title-sub">${order.cultura} <i class="fa-solid fa-leaf" style="font-size:9.5pt; color: #8da499;"></i></span>
+                            </div>
+                        </div>
+                        <div class="tecnica-card">
+                            <div class="tecnica-info">
+                                <div class="tecnica-name">${appData.signature.name}</div>
+                                <div class="tecnica-title">${appData.signature.title}</div>
+                                <div class="tecnica-crea">${appData.signature.crea}</div>
+                            </div>
+                            <div class="tecnica-signature">
+                                <img src="img/assinatura.png" alt="Assinatura">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="metadata-card">
+                        <div class="meta-item">
+                            <i class="fa-regular fa-user"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Interessado</span>
+                                <span class="meta-val" title="${order.cliente}">${order.cliente}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-regular fa-map"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Município - UF</span>
+                                <span class="meta-val" title="${order.municipio} - ${order.estado}">${order.municipio} - ${order.estado}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-regular fa-calendar-days"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Data da Análise</span>
+                                <span class="meta-val" title="${order.dtAnálise}">${order.dtAnálise}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-location-dot"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Propriedade</span>
+                                <span class="meta-val" title="${order.propriedade}">${order.propriedade}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-leaf"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Cultura</span>
+                                <span class="meta-val" title="${order.cultura}">${order.cultura}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-regular fa-file-lines"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Data da Emissão</span>
+                                <span class="meta-val" title="${order.dtEmissao}">${order.dtEmissao}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations sections -->
+                    <div class="rec-container">
+                        <div class="recomendacao-title-bar">
+                            SUGESTÃO DE ADUBAÇÃO E CALAGEM (não tem valor jurídico)
+                        </div>
+
+                        <!-- 1. CALAGEM -->
+                        <div class="rec-block">
+                            <div class="rec-left-panel">
+                                <div class="rec-circle-icon"><i class="fa-solid fa-trowel"></i></div>
+                                <span class="rec-label">1. Calagem</span>
+                                <span class="rec-subtext">${order.sugestoes.cal.desc}</span>
+                            </div>
+                            <div class="rec-right-panel">
+                                ${calTableHTML}
+                            </div>
+                        </div>
+
+                        <!-- 2. ADUBAÇÃO DE PLANTIO -->
+                        <div class="rec-block">
+                            <div class="rec-left-panel">
+                                <div class="rec-circle-icon"><i class="fa-solid fa-seedling"></i></div>
+                                <span class="rec-label">2. Adubação de Plantio</span>
+                                <span class="rec-subtext">${order.sugestoes.plantio.desc}</span>
+                            </div>
+                            <div class="rec-right-panel">
+                                ${plantioTableHTML}
+                            </div>
+                        </div>
+
+                        <!-- 3. ADUBAÇÃO DE COBERTURA -->
+                        <div class="rec-block">
+                            <div class="rec-left-panel">
+                                <div class="rec-circle-icon"><i class="fa-solid fa-chart-line"></i></div>
+                                <span class="rec-label">3. Adubação de Cobertura</span>
+                                <span class="rec-subtext">${order.sugestoes.cobertura.desc}</span>
+                            </div>
+                            <div class="rec-right-panel">
+                                ${coberturaTableHTML}
+                            </div>
+                        </div>
+
+                        <!-- 4. OBSERVAÇÕES DE MANEJO -->
+                        <div class="rec-block">
+                            <div class="rec-left-panel">
+                                <div class="rec-circle-icon"><i class="fa-regular fa-clipboard"></i></div>
+                                <span class="rec-label" style="font-size: 8.5pt;">4. Observações de Manejo</span>
+                            </div>
+                            <div class="rec-right-panel" style="background-color: transparent; border: none; padding: 2px 0;">
+                                <ul class="rec-bullet-list">
+                                    ${obsHTML || '<li style="color:var(--text-muted);">Nenhuma observação adicionada</li>'}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Nota de Responsabilidade Card (with enlarged QR Code) -->
+                    <div class="responsabilidade-card" style="border: 1px solid var(--brand-green-border); border-radius: 6px; padding: 6px 10px; margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; background-color: #fafcfb; position: relative; z-index: 10;">
+                        <div style="font-size: 6pt; color: var(--text-dark); line-height: 1.25; text-align: justify; font-weight: 500;">
+                            <strong style="color: var(--brand-green); font-weight: 800;">Nota de responsabilidade:</strong> O Laboratório Solo & Companhia não se responsabiliza pela coleta de amostras nem por falhas decorrentes dela; os resultados referem-se estritamente ao material recebido. O laudo só é válido se reproduzido na íntegra, sendo proibida qualquer alteração posterior à sua emissão. As amostras são descartadas após 30 dias.
+                        </div>
+                        <div class="qr-code-footer" style="display: flex; align-items: center; gap: 8px; border-left: 1.5px solid var(--brand-green-border); padding-left: 12px; height: 50px;">
+                            <div style="display: flex; flex-direction: column; text-align: right; justify-content: center; line-height: 1.1;">
+                                <span style="font-size: 8pt; font-weight: 800; color: var(--brand-green); text-transform: uppercase; letter-spacing: 0.02em;">Fale Conosco</span>
+                                <span style="font-size: 6.5pt; color: var(--text-muted); font-weight: 550;">Suporte Solo & Cia</span>
+                            </div>
+                            <img src="img/qrcode.png" alt="QR Code Fale Conosco" style="width: 46px; height: 46px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px; background-color: #fff;" />
+                        </div>
+                    </div>
+
+                    <!-- Bottom disclaimer banner: Recomendação -->
+                    <div class="disclaimer-banner" style="margin-top: 6px; margin-bottom: 3px; padding: 4px 10px; display: block; border: 1px solid var(--brand-green-border); border-radius: 6px; background-color: var(--brand-green-light);">
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-circle-info" style="color: var(--brand-green); font-size: 8pt; flex-shrink: 0;"></i>
+                            <span style="font-size: 6.5pt; color: var(--text-dark); line-height: 1.25; font-weight: 500;">As doses recomendadas são gerais para hortaliças e podem variar conforme a espécie cultivada, o sistema de produção e a produtividade esperada. Para recomendações específicas, consulte um agrônomo.</span>
+                        </div>
+                    </div>
+
+                    <!-- Footer Address Bar -->
+                    <div class="doc-footer-bar" style="display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 6.8pt; padding: 4px; background-color: var(--brand-green); color: white; border-radius: 4px; margin-top: 3px; height: auto;">
+                        <span style="font-weight: 800; letter-spacing: 0.03em;">GOIÂNIA | BARREIRAS | LUIS EDUARDO MAGALHÃES</span>
+                        <span style="opacity: 0.5;">•</span>
+                        <span>Tel/Whatsapp: (62) 3261-4562 / (77) 99860-4562</span>
+                        <span style="opacity: 0.5;">•</span>
+                        <span>www.soloecia.com.br</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderA4Preview() {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            document.getElementById('single-report-preview').innerHTML = renderReportHTML(order);
+        }
+
+        // Google sheets integration (JSONP method)
+        function syncWithGoogleSheets() {
+            const urlInput = document.getElementById('script-url-input');
+            const url = urlInput.value.trim();
+            if (!url) {
+                alert('Por favor, insira o link da Planilha Google!');
+                return;
+            }
+
+            const syncIcon = document.getElementById('sync-icon');
+            syncIcon.className = 'fa-solid fa-sync animate-spin';
+
+            dropZone.innerHTML = `
+                <div class="animate-spin" style="color: var(--brand-green); margin-bottom: 8px; font-size: 1.5rem;">
+                    <i class="fa-solid fa-spinner"></i>
+                </div>
+                <span>Conectando ao Google Planilhas...</span>
+            `;
+
+            const sheetIdMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+            if (sheetIdMatch) {
+                const spreadsheetId = sheetIdMatch[1];
+                
+                Promise.all([
+                    loadSheetViaJSONP(spreadsheetId, 'DADOS DO PEDIDO'),
+                ])
+                .then(([rowsDados]) => {
+                    processSpreadsheetData(rowsDados, "Sincronizado via Google Planilhas");
+                })
+                .catch(err => {
+                    // Fallback to reading the first sheet in spreadsheet
+                    loadSheetViaJSONP(spreadsheetId, 'Sugestões')
+                    .then(rowsDados => {
+                        processSpreadsheetData(rowsDados, "Sincronizado via Google Planilhas (Modelo Único)");
+                    })
+                    .catch(e => {
+                        console.error(e);
+                        alert('Erro ao sincronizar: ' + err.message + '\n\nCertifique-se de que a planilha está compartilhada como pública ("Qualquer pessoa com o link").');
+                        resetUploadZone();
+                    });
+                })
+                .finally(() => {
+                    syncIcon.className = 'fa-solid fa-sync';
+                });
+            } else {
+                alert('O link fornecido não parece ser uma URL válida de Planilha Google.');
+                resetUploadZone();
+                syncIcon.className = 'fa-solid fa-sync';
+            }
+        }
+
+        function loadSheetViaJSONP(spreadsheetId, sheetName) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gviz_callback_' + Math.random().toString(36).substring(2, 15);
+                
+                window[callbackName] = function(response) {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    
+                    if (response.status !== 'ok') {
+                        reject(new Error('Erro do Google Planilhas: ' + (response.errors ? response.errors[0].detailed_message : 'Desconhecido')));
+                        return;
+                    }
+                    
+                    try {
+                        const table = response.table;
+                        const rows = table.rows;
+                        const result = [];
+                        
+                        rows.forEach(r => {
+                            if (!r || !r.c) {
+                                result.push([]);
+                                return;
+                            }
+                            const rowData = r.c.map(cell => {
+                                if (!cell) return null;
+                                if (cell.v !== null && cell.v !== undefined) {
+                                    if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
+                                        const parts = cell.v.match(/\d+/g);
+                                        if (parts && parts.length >= 3) {
+                                            return new Date(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+                                        }
+                                    }
+                                    return cell.v;
+                                }
+                                return null;
+                            });
+                            result.push(rowData);
+                        });
+                        
+                        resolve(result);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                
+                const script = document.createElement('script');
+                script.src = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=responseHandler:${callbackName}&sheet=${encodeURIComponent(sheetName)}&headers=0`;
+                script.onerror = () => {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    reject(new Error('Falha ao carregar a aba "' + sheetName + '". Verifique as permissões de compartilhamento.'));
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        // Window Print Handlers to avoid duplication
+        window.addEventListener('beforeprint', () => {
+            const printArea = document.getElementById('print-area');
+            if (!printArea.innerHTML.trim() && appData.activeOrderId) {
+                const order = appData.orders[appData.activeOrderId];
+                printArea.innerHTML = renderReportHTML(order);
+            }
+        });
+
+        window.addEventListener('afterprint', () => {
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = '';
+        });
+
+        // Batch print selected reports
+        function printSelected() {
+            const selectedIds = Object.keys(appData.selectedOrders).filter(id => appData.selectedOrders[id]);
+            if (selectedIds.length === 0) {
+                alert('Selecione pelo menos uma amostra na lista lateral para imprimir!');
+                return;
+            }
+
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = '';
+
+            selectedIds.forEach(pedidoId => {
+                const order = appData.orders[pedidoId];
+                if (order) {
+                    printArea.innerHTML += renderReportHTML(order);
+                }
+            });
+
+            window.print();
+        }
+
+        // After printing, clear print-area to prevent ghost content on screen
+        window.addEventListener('afterprint', () => {
+            document.getElementById('print-area').innerHTML = '';
+        });
+    </script>
+</body>
+</html>

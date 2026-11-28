@@ -1,0 +1,14 @@
+# Arquivos temporários do sistema operacional e Office
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*.xlsx
+~$*.xlsm
+~$*.docx
+
+# Backups e arquivos temporários locais
+*.bak
+*_backup*.html
+*_backup*.xlsx
+restored_*_original.txt
+IENm),IENm

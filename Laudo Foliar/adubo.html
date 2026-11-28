@@ -1,0 +1,2765 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solo & Companhia - Emissão de Laudos de Fertilizantes</title>
+    <!-- Tailwind CSS (JIT compiler CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel Parsing -->
+    <script src="js/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --brand-green: #008744;
+            --brand-green-hover: #006b35;
+            --brand-green-light: rgba(0, 135, 68, 0.04);
+            --brand-green-border: rgba(0, 135, 68, 0.15);
+            --text-dark: #2d3748;
+            --text-muted: #718096;
+            --bg-light: #f7fafc;
+            --bg-border: #e2e8f0;
+            --sidebar-bg: #0f172a;
+            --sidebar-border: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Web Interface Header */
+        header {
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--sidebar-border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-logo svg {
+            color: #4ade80;
+            fill: currentColor;
+        }
+
+        .header-title h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-title h1 span {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            background-color: var(--brand-green);
+            border-radius: 9999px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .header-title p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        /* Sidebar Uploader & Tabbed Layout */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 380px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--sidebar-border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        /* Sidebar Tabs Header */
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--sidebar-border);
+            background-color: #0b0f19;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn:hover {
+            color: #cbd5e1;
+        }
+
+        .tab-btn.active {
+            color: #4ade80;
+            border-bottom-color: #4ade80;
+            background-color: rgba(74, 222, 128, 0.02);
+        }
+
+        /* Tab Panels */
+        .tab-panel {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .tab-panel.active {
+            display: flex;
+        }
+
+        .dropzone {
+            margin: 16px;
+            padding: 20px;
+            border: 2px dashed #334155;
+            border-radius: 12px;
+            background-color: rgba(30, 41, 59, 0.3);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .dropzone:hover {
+            border-color: var(--brand-green);
+            background-color: rgba(30, 41, 59, 0.6);
+        }
+
+        .dropzone i {
+            font-size: 1.5rem;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .dropzone span {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .dropzone p {
+            font-size: 0.65rem;
+            color: #64748b;
+        }
+
+        .btn-secondary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            margin: 0 16px 16px;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--brand-green);
+            color: #fff;
+            background-color: rgba(30, 41, 59, 0.6);
+        }
+
+        .search-container {
+            padding: 0 16px 12px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 0.75rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            background-color: rgba(30, 41, 59, 0.4);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px 12px 8px 30px;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: var(--brand-green);
+        }
+
+        .list-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 16px 16px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #64748b;
+        }
+
+        .empty-state i {
+            font-size: 2rem;
+            margin-bottom: 12px;
+            color: #334155;
+        }
+
+        .empty-state p {
+            font-size: 0.75rem;
+        }
+
+        /* Order card selection styling */
+        .order-card {
+            background-color: rgba(30, 41, 59, 0.2);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .order-card:hover {
+            background-color: rgba(30, 41, 59, 0.4);
+            border-color: rgba(0, 135, 68, 0.3);
+        }
+
+        .order-card.active {
+            border-color: var(--brand-green);
+            background-color: rgba(0, 135, 68, 0.05);
+            box-shadow: 0 0 0 1px var(--brand-green);
+        }
+
+        .order-header {
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .order-info {
+            flex: 1;
+            min-width: 0;
+            padding-right: 8px;
+        }
+
+        .order-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .order-tag {
+            font-size: 0.6rem;
+            font-weight: 700;
+            background-color: rgba(74, 222, 128, 0.1);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.2);
+            padding: 1px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 140px;
+        }
+
+        .order-client {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        .sidebar-editor {
+            padding: 16px;
+            background-color: #090d16;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .editor-section-title {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #38bdf8;
+            margin-top: 8px;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .editor-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .editor-field label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        .editor-field input, .editor-field select {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            color: #fff;
+            font-family: inherit;
+            outline: none;
+            width: 100%;
+        }
+
+        .editor-field input:focus, .editor-field select:focus {
+            border-color: var(--brand-green);
+        }
+
+        /* Compact results editor grid */
+        .editor-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .editor-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        /* Workspace & Preview */
+        .workspace {
+            flex: 1;
+            background-color: #020617;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .action-bar {
+            background-color: var(--sidebar-bg);
+            border-bottom: 1px solid var(--sidebar-border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 56px;
+        }
+
+        .action-summary {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .action-summary strong {
+            color: #fff;
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background-color: var(--brand-green);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 135, 68, 0.1), 0 2px 4px -2px rgba(0, 135, 68, 0.1);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--brand-green-hover);
+            transform: translateY(-1px);
+        }
+
+        .preview-pane {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: start;
+        }
+
+        .preview-empty {
+            align-self: center;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .preview-empty .icon-box {
+            width: 72px;
+            height: 72px;
+            background-color: var(--sidebar-bg);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 2rem;
+            color: #475569;
+        }
+
+        .preview-empty h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            margin-bottom: 4px;
+        }
+
+        .preview-empty p {
+            font-size: 0.75rem;
+            max-width: 320px;
+            margin: 0 auto;
+        }
+
+        .preview-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .preview-header {
+            background-color: var(--sidebar-bg);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 8px;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.75rem;
+        }
+
+        .preview-header span {
+            color: #94a3b8;
+        }
+
+        .preview-header strong {
+            color: #fff;
+        }
+
+        /* ---------------------------------------------------- */
+        /* EXACT A4 PAGE STRUCTURE FOR PRINTING & RENDER */
+        /* ---------------------------------------------------- */
+        .a4-container {
+            width: 210mm;
+            height: 296.5mm; /* Safe height to prevent blank page spills */
+            background-color: #fff;
+            color: var(--text-dark);
+            padding: 9mm 10mm 8mm;
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top background stripe (glued to borders) */
+        .top-stripe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 8mm;
+            z-index: 20;
+            object-fit: fill;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Watermark bg leaf */
+        .watermark-bg {
+            position: absolute;
+            top: 52%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 130mm;
+            height: 130mm;
+            opacity: 0.035;
+            z-index: 0;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Header area */
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .logo-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-box img {
+            width: 280px;
+            height: 95px;
+            object-fit: contain;
+        }
+
+        .header-divider {
+            width: 1.5px;
+            height: 44px;
+            background-color: #e2e8f0;
+            margin: 0 4px;
+        }
+
+        .header-title-box {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .header-title-main {
+            font-size: 11.5pt;
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .header-title-sub {
+            font-size: 10pt;
+            font-weight: 700;
+            color: #8da499;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* MAPA badge in header */
+        .mapa-badge {
+            background-color: #c6e6d5;
+            border: 1px solid var(--brand-green);
+            color: var(--brand-green);
+            font-size: 7.5pt;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .mapa-badge-val {
+            font-size: 9.5pt;
+            color: #0c4224;
+            display: block;
+            margin-top: 1px;
+        }
+
+        /* Technical supervisor card */
+        .tecnica-card {
+            border: 1px dashed rgba(0, 135, 68, 0.4);
+            border-radius: 8px;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background-color: rgba(0, 135, 68, 0.015);
+            width: 300px;
+        }
+
+        .tecnica-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex: 1;
+        }
+
+        .tecnica-name {
+            font-size: 8.5pt;
+            font-weight: 700;
+            color: var(--brand-green);
+        }
+
+        .tecnica-title {
+            font-size: 7.5pt;
+            color: #4a5568;
+            font-weight: 500;
+            margin-top: 1px;
+        }
+
+        .tecnica-crea {
+            font-size: 7pt;
+            color: #718096;
+        }
+
+        .tecnica-signature {
+            width: 100px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .tecnica-signature img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Metadata Card (Redesigned box matching original image) */
+        .metadata-card {
+            background-color: #f4f8f5;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 135, 68, 0.1);
+            padding: 6px 12px;
+            margin-bottom: 6px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px 16px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .meta-item i {
+            font-size: 10pt;
+            color: var(--brand-green);
+            flex-shrink: 0;
+            width: 14px;
+            text-align: center;
+        }
+
+        .meta-content {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .meta-lbl {
+            font-size: 8pt; /* Exact Size */
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            letter-spacing: -0.01em;
+        }
+
+        .meta-val {
+            font-size: 8.5pt;
+            font-weight: 550;
+            color: var(--text-dark);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 1px;
+        }
+
+        /* Lab / Sample details strip */
+        .lab-details-strip {
+            background-color: var(--brand-green);
+            color: #fff;
+            border-radius: 6px;
+            padding: 4px 12px;
+            margin-bottom: 6px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            text-align: center;
+            font-size: 8.5pt;
+            font-weight: 700;
+            position: relative;
+            z-index: 10;
+        }
+
+        .lab-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .lab-lbl {
+            font-size: 7.5pt;
+            text-transform: uppercase;
+            opacity: 0.85;
+            font-weight: 600;
+            margin-bottom: 1px;
+        }
+
+        .lab-val {
+            font-size: 9pt;
+            font-weight: 800;
+        }
+
+        /* Title Bar above suggestions */
+        .recomendacao-title-bar {
+            background-color: var(--brand-green);
+            color: #fff;
+            font-size: 8.5pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 3px 10px;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            text-align: center;
+            letter-spacing: 0.02em;
+        }
+
+        /* Dynamic Table Style for Document recommendations */
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8pt;
+            color: var(--text-dark);
+            background-color: #fff;
+            text-align: center;
+        }
+
+        .doc-table th, .doc-table td {
+            border: 1px solid var(--brand-green-border);
+            padding: 1.8px 6px;
+        }
+
+        .doc-table th {
+            background-color: var(--brand-green-light);
+            color: var(--brand-green);
+            font-weight: 750;
+            text-transform: uppercase;
+            font-size: 7.5pt;
+        }
+
+        .doc-table-header {
+            background-color: var(--brand-green) !important;
+            color: #fff !important;
+            font-weight: 800 !important;
+            font-size: 8.5pt !important;
+            text-align: center !important;
+        }
+
+        .doc-table td {
+            font-weight: 500;
+        }
+
+        .doc-table td.param-name {
+            text-align: left;
+            font-weight: 550;
+            color: #2d3748;
+            padding-left: 10px;
+        }
+
+        .doc-table td.highlight-val {
+            font-weight: 700;
+            color: #000;
+        }
+
+        /* Subtables Container (side-by-side) */
+        .subtables-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 6px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .subtable-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .subtable-title {
+            background-color: var(--brand-green);
+            color: #fff;
+            font-size: 8pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 4px 4px 0 0;
+            text-align: center;
+        }
+
+        /* Recommendations Blocks (Vertical Stack Layout Moderno) */
+        .rec-container {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+            position: relative;
+            z-index: 10;
+        }
+
+        .rec-block {
+            display: flex;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        .rec-left-panel {
+            width: 150px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            justify-content: center;
+        }
+
+        .rec-circle-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1.5px solid var(--brand-green);
+            background-color: var(--brand-green-light);
+            color: var(--brand-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11pt;
+            margin-bottom: 4px;
+            box-shadow: 0 2px 4px rgba(0, 135, 68, 0.05);
+        }
+
+        .rec-label {
+            font-size: 8.5pt;
+            font-weight: 800;
+            color: var(--brand-green);
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            line-height: 1.2;
+        }
+
+        .rec-subtext {
+            font-size: 7pt;
+            color: #4a5568;
+            line-height: 1.25;
+            font-weight: 500;
+        }
+
+        .rec-right-panel {
+            flex-grow: 1;
+            border: 1px solid var(--brand-green-border);
+            border-radius: 8px;
+            padding: 3px 6px;
+            background-color: #fafcfb;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* Management bullet list styling */
+        .rec-bullet-list {
+            list-style: none;
+            padding-left: 2px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .rec-bullet-list li {
+            font-size: 8pt;
+            color: var(--text-dark);
+            position: relative;
+            padding-left: 12px;
+            line-height: 1.3;
+            text-align: justify;
+            font-weight: 555;
+        }
+
+        .rec-bullet-list li::before {
+            content: "•";
+            color: var(--brand-green);
+            font-weight: bold;
+            font-size: 10pt;
+            position: absolute;
+            left: 0;
+            top: -2px;
+        }
+
+        /* Quality certification footer section */
+        .quality-certifications {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1.5px solid var(--brand-green-border);
+            padding-top: 4px;
+            margin-top: 4px;
+            margin-bottom: 3px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .seals-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .seal-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 4px 8px;
+            background-color: #fff;
+            max-width: 140px;
+        }
+
+        .seal-box-large {
+            max-width: 160px;
+        }
+
+        .seal-logo-mockup {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #475569;
+            flex-shrink: 0;
+        }
+
+        .seal-text {
+            font-size: 6.5pt;
+            font-weight: 700;
+            color: #4a5568;
+            line-height: 1.2;
+        }
+
+        .signature-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            width: 200px;
+        }
+
+        .signature-image {
+            width: 100px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .signature-image img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .signature-name {
+            font-size: 8pt;
+            font-weight: 800;
+            color: var(--text-dark);
+            margin-top: 2px;
+        }
+
+        .signature-crea {
+            font-size: 7pt;
+            color: var(--text-muted);
+            font-weight: 555;
+        }
+
+        /* Bottom Disclaimer Banner */
+        .disclaimer-banner {
+            border: 1.5px solid var(--brand-green-border);
+            border-radius: 8px;
+            background-color: var(--brand-green-light);
+            padding: 4px 10px;
+            margin-top: 3px;
+            margin-bottom: 3px;
+            display: grid;
+            grid-template-columns: 8.5fr 3.5fr;
+            gap: 14px;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .disclaimer-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 7.5pt;
+            color: var(--text-dark);
+            line-height: 1.3;
+            text-align: justify;
+            font-weight: 500;
+        }
+
+        .disclaimer-left i {
+            font-size: 11pt;
+            color: var(--brand-green);
+            flex-shrink: 0;
+        }
+
+        .disclaimer-right {
+            border-left: 1.5px solid var(--brand-green-border);
+            padding-left: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 8pt;
+            font-weight: 800;
+            color: var(--brand-green);
+        }
+
+        .disclaimer-right i {
+            font-size: 11pt;
+        }
+
+        /* Footer information at A4 Bottom */
+        .doc-footer-bar {
+            height: 32px;
+            background-color: var(--brand-green);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            font-size: 8pt;
+            font-weight: 600;
+            border-radius: 6px;
+            margin-top: auto;
+            position: relative;
+            z-index: 10;
+        }
+
+        .footer-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .footer-item i {
+            font-size: 9pt;
+        }
+
+        /* Hide elements during print */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Print-area is ALWAYS hidden on screen */
+        #print-area {
+            display: none;
+        }
+
+        /* ---------------------------------------------------- */
+        /* PRINT SPECIFIC STYLES */
+        /* ---------------------------------------------------- */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                color: var(--text-dark) !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            /* Hide all elements marked as non-printable */
+            .no-print {
+                display: none !important;
+            }
+            /* Display ONLY print-area during print */
+            #print-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 210mm;
+            }
+            .a4-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 9mm 10mm 8mm !important;
+                width: 210mm !important;
+                height: 296.5mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+                position: relative !important;
+                border-radius: 0 !important;
+            }
+            .a4-container:last-child {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+        }
+
+        /* Google Sheets Sync Panel */
+        .sync-panel {
+            margin: 0 16px 16px;
+            padding: 12px;
+            background-color: rgba(30, 41, 59, 0.15);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sync-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+        }
+
+        .sync-input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .sync-input-group input {
+            flex: 1;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            color: #fff;
+            outline: none;
+        }
+
+        .sync-input-group input:focus {
+            border-color: var(--brand-green);
+        }
+
+        .sync-btn {
+            background-color: var(--brand-green);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .sync-btn:hover {
+            background-color: var(--brand-green-hover);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header bar -->
+    <header class="no-print">
+        <div class="header-logo">
+            <div style="background-color: rgba(255,255,255,0.1); padding: 8px; border-radius: 8px;">
+                <svg width="24" height="24" viewBox="0 0 100 100">
+                    <path d="M50 90 C30 90 20 80 20 80 C20 80 20 60 50 60 C80 60 80 80 80 80 C80 80 70 90 50 90 Z" fill="#ffffff" opacity="0.3"/>
+                    <path d="M50 60 Q50 30 30 20 Q45 20 50 40 Q55 20 70 20 Q50 30 50 60 Z" fill="#ffffff"/>
+                    <path d="M50 60 Q50 40 40 30 Q50 35 50 60 Z" fill="#e1ede6"/>
+                </svg>
+            </div>
+            <div class="header-title">
+                <h1>Solo & Companhia <span>Fertilizantes</span></h1>
+                <p>Sistema de Emissão de Laudos de Fertilizantes e Corretivos</p>
+            </div>
+        </div>
+        
+        <div class="header-buttons flex items-center gap-3">
+            <button onclick="document.getElementById('file-upload').click()" class="btn-primary">
+                <i class="fa-solid fa-file-excel"></i> Importar Planilha
+            </button>
+            <input type="file" id="file-upload" accept=".xlsx, .xlsm" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="no-print">
+
+        <!-- Sidebar / Selection Panel (Non-Printable) -->
+        <section class="sidebar no-print">
+            <!-- Sidebar Tabs -->
+            <div class="sidebar-tabs">
+                <button class="tab-btn active" id="tab-btn-orders" onclick="switchSidebarTab('orders')">
+                    <i class="fa-solid fa-list-check"></i> Laudos
+                </button>
+                <button class="tab-btn" id="tab-btn-editor" onclick="switchSidebarTab('editor')">
+                    <i class="fa-solid fa-pen-to-square"></i> Editar Dados
+                </button>
+            </div>
+
+            <!-- Tab 1: Pedidos List & Loaders -->
+            <div id="panel-orders" class="tab-panel active">
+                <!-- Manual Creation Button -->
+                <button onclick="createManualOrder()" class="btn-primary" style="margin: 16px 16px 0; background-color: #3b82f6; box-shadow: none; justify-content: center; width: calc(100% - 32px);">
+                    <i class="fa-solid fa-plus"></i> Criar Laudo Manual
+                </button>
+                
+                <!-- Drop Zone -->
+                <div id="drop-zone" class="dropzone" onclick="document.getElementById('file-upload').click()" style="margin-top: 12px;">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Arrastar planilha aqui</span>
+                    <p>ou clique para procurar (.xlsm ou .xlsx)</p>
+                </div>
+
+                <!-- Download Model Spreadsheet -->
+                <a href="Template_Laudos_Fertilizantes.xlsx" download class="btn-secondary">
+                    <i class="fa-solid fa-download"></i> Baixar Planilha Modelo
+                </a>
+
+                <!-- Google Planilhas Sync Panel -->
+                <div class="sync-panel">
+                    <label class="sync-label">Sincronizar Planilha Google</label>
+                    <div class="sync-input-group">
+                        <input type="text" id="script-url-input" placeholder="Cole o link da Planilha..." />
+                        <button onclick="syncWithGoogleSheets()" class="sync-btn">
+                            <i class="fa-solid fa-sync" id="sync-icon"></i>
+                            <span>Sinc.</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search Filter -->
+                <div class="search-container">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" placeholder="Buscar laudo, interessado ou material..." oninput="filterOrders()" />
+                    </div>
+                </div>
+
+                <!-- Orders/Samples Tree list -->
+                <div class="list-container">
+                    <div id="list-empty-state" class="empty-state">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <p>Nenhum laudo carregado</p>
+                    </div>
+
+                    <div id="orders-list" class="hidden" style="display: flex; flex-direction: column; gap: 8px;">
+                        <!-- Dynamic orders list will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Interactive Recommendations Editor -->
+            <div id="panel-editor" class="tab-panel">
+                <div class="sidebar-editor">
+                    <h3 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-2 mb-2"><i class="fa-solid fa-pen-to-square"></i> Editor do Laudo</h3>
+                    
+                    <!-- DADOS DO DOCUMENTO / CABEÇALHO -->
+
+                    
+                    <div class="editor-section-title">
+                        <span>Dados do Cliente & Material</span>
+                    </div>
+                    <div class="editor-field">
+                        <label>Interessado (Cliente)</label>
+                        <input type="text" id="edit-doc-cliente" oninput="updateDocumentField('cliente', this.value)" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Propriedade</label>
+                        <input type="text" id="edit-doc-propriedade" oninput="updateDocumentField('propriedade', this.value)" />
+                    </div>
+                    <div class="editor-grid-2">
+                        <div class="editor-field">
+                            <label>Município</label>
+                            <input type="text" id="edit-doc-municipio" oninput="updateDocumentField('municipio', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Estado (UF)</label>
+                            <input type="text" id="edit-doc-estado" oninput="updateDocumentField('estado', this.value)" />
+                        </div>
+                    </div>
+                    <div class="editor-grid-2">
+                        <div class="editor-field">
+                            <label>Remetente</label>
+                            <input type="text" id="edit-doc-remetente" oninput="updateDocumentField('remetente', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Material</label>
+                            <input type="text" id="edit-doc-material" oninput="updateDocumentField('material', this.value)" />
+                        </div>
+                    </div>
+                    <div class="editor-grid-2">
+                        <div class="editor-field">
+                            <label>Data de Entrada</label>
+                            <input type="text" id="edit-dt-entrada" oninput="updateDocumentField('dtEntrada', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Data de Emissão</label>
+                            <input type="text" id="edit-dt-emissao" oninput="updateDocumentField('dtEmissao', this.value)" />
+                        </div>
+                    </div>
+
+                    <div class="editor-section-title">
+                        <span>Dados do Laboratório</span>
+                    </div>
+                    <div class="editor-grid-3">
+                        <div class="editor-field">
+                            <label>Nº Laboratório</label>
+                            <input type="text" id="edit-lab-id" oninput="updateDocumentField('laborId', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Lote/Qtde</label>
+                            <input type="text" id="edit-lab-lote" oninput="updateDocumentField('lote', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Fab/Coleta</label>
+                            <input type="text" id="edit-lab-fab" oninput="updateDocumentField('fabColeta', this.value)" />
+                        </div>
+                    </div>
+                    <div class="editor-grid-3">
+                        <div class="editor-field">
+                            <label>Validade</label>
+                            <input type="text" id="edit-lab-validade" oninput="updateDocumentField('validade', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Registro</label>
+                            <input type="text" id="edit-lab-registro" oninput="updateDocumentField('registro', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Reg. MAPA</label>
+                            <input type="text" id="edit-lab-mapa" oninput="updateDocumentField('registroMapa', this.value)" />
+                        </div>
+                    </div>
+
+                    <!-- RESULTADOS DE PARAMETROS -->
+                    <div class="editor-section-title">
+                        <span>Parâmetros Químicos (%)</span>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;" id="parameters-editor-container">
+                        <!-- Dynamic list of parameter inputs will be loaded here -->
+                    </div>
+
+                    <div class="editor-section-title">
+                        <span>Extratos Húmicos (%)</span>
+                    </div>
+                    <div class="editor-grid-3">
+                        <div class="editor-field">
+                            <label>Ác. Húmico (AH)</label>
+                            <input type="text" id="edit-param-AH" oninput="updateExtratoField('AH', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Ext. Húmico (EHT)</label>
+                            <input type="text" id="edit-param-EHT" oninput="updateExtratoField('EHT', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Ác. Fúlvico (AF)</label>
+                            <input type="text" id="edit-param-AF" oninput="updateExtratoField('AF', this.value)" />
+                        </div>
+                    </div>
+
+                    <div class="editor-section-title">
+                        <span>Análise Física (Peneiras - %)</span>
+                    </div>
+                    <div class="editor-grid-3">
+                        <div class="editor-field">
+                            <label>Peneira 4.8 mm</label>
+                            <input type="text" id="edit-param-p48" oninput="updateFisicaField('peneira48', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Peneira 2.0 mm</label>
+                            <input type="text" id="edit-param-p20" oninput="updateFisicaField('peneira20', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Peneira 1.0 mm</label>
+                            <input type="text" id="edit-param-p10" oninput="updateFisicaField('peneira10', this.value)" />
+                        </div>
+                    </div>
+
+                    <!-- CONFIGURAÇÕES DE RESPONSÁVEL TÉCNICA -->
+                    <div class="editor-section-title">
+                        <span>Responsável Técnica</span>
+                    </div>
+                    <div class="editor-field">
+                        <label>Nome</label>
+                        <input type="text" id="config-name" oninput="updateSignatureSettings('name', this.value)" />
+                    </div>
+                    <div class="editor-grid-2">
+                        <div class="editor-field">
+                            <label>Cargo</label>
+                            <input type="text" id="config-title" oninput="updateSignatureSettings('title', this.value)" />
+                        </div>
+                        <div class="editor-field">
+                            <label>Registro CREA</label>
+                            <input type="text" id="config-crea" oninput="updateSignatureSettings('crea', this.value)" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Panel (Report Preview & Actions) -->
+        <section class="workspace">
+            <!-- Selection Summary & Actions bar -->
+            <div id="action-bar" class="action-bar no-print hidden">
+                <div class="action-summary">
+                    <span id="selected-summary-text">Nenhum laudo selecionado</span>
+                </div>
+                <div class="action-buttons">
+                    <button onclick="printSelected()" class="btn-primary">
+                        <i class="fa-solid fa-print"></i> Imprimir Selecionados
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Workspace -->
+            <div class="preview-pane">
+                <!-- App empty state -->
+                <div id="preview-empty-state" class="preview-empty">
+                    <div class="icon-box">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                    </div>
+                    <h3>Aguardando Importação</h3>
+                    <p>Carregue a planilha Excel ao lado para gerar e emitir os laudos de adubos.</p>
+                </div>
+
+                <!-- Report container wrapper -->
+                <div id="report-preview-wrapper" class="preview-wrapper hidden">
+                    <div class="preview-header no-print">
+                        <div>
+                            <span>Visualizando Laudo:</span>
+                            <strong id="previewing-sample-name">Pedido #</strong>
+                        </div>
+                    </div>
+
+                    <!-- Single Report A4 Sheet -->
+                    <div id="single-report-preview">
+                        <!-- Dynamic A4 content gets loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Hidden Printable Area (Used during print trigger only) -->
+    <div id="print-area"></div>
+
+    <script>
+        // Application State
+        let appData = {
+            orders: {},         // keyed by laborId -> order data object
+            activeOrderId: null,
+            selectedOrders: {}, // laborId -> boolean
+            layoutType: 'classico', // 'classico' or 'moderno'
+            signature: {
+                name: "Laercia L. Moura Ferreira",
+                title: "Eng. Agrônoma",
+                crea: "CREA-GO 8903/D"
+            }
+        };
+
+        const PARAMETER_META = [
+            { id: 'N', name: 'Nitrogênio', symbol: 'N', block: 'macro', method: 'Cap. 1 Macrométodo liga de Raney' },
+            { id: 'P2O5_total', name: 'Fósforo Total', symbol: 'P₂O₅', block: 'macro', method: 'Cap. 2 item 2.2 - Espectrofotometria' },
+            { id: 'P2O5_cna', name: 'Fósforo CNA+H2O', symbol: 'P₂O₅', block: 'macro', method: 'Cap. 4 item 4.2 - Espectrofotometria' },
+            { id: 'P2O5_citrico', name: 'Fósforo em Ác. Cítrico - Sol. 2%', symbol: 'P₂O₅', block: 'macro', method: 'Cap. 5 item 5.2 - Espectrofotometria' },
+            { id: 'P2O5_agua', name: 'Fósforo em Água', symbol: 'P₂O₅', block: 'macro', method: 'Cap. 3 item 3.2 - Espectrofotometria' },
+            { id: 'K2O', name: 'Potássio CNA+H2O', symbol: 'K₂O', block: 'macro', method: 'Cap. 8 item 8.2 - Fotometria' },
+            { id: 'K2O_agua', name: 'Potássio em Água', symbol: 'K₂O', block: 'macro', method: 'Cap. 8 item 8.2 - Fotometria' },
+            { id: 'K2O_total', name: 'Potássio Total', symbol: 'K₂O', block: 'macro', method: 'Cap. 11 item 11.2 - Espectrofotometria' },
+            { id: 'B_total', name: 'Boro Total', symbol: 'B', block: 'micro', method: '***' },
+            { id: 'Cu', name: 'Cobre', symbol: 'Cu', block: 'micro', method: 'Cap. 12' },
+            { id: 'Fe', name: 'Ferro', symbol: 'Fe', block: 'micro', method: 'Cap. 12' },
+            { id: 'Zn', name: 'Zinco', symbol: 'Zn', block: 'micro', method: 'Cap. 12' },
+            { id: 'Mn', name: 'Manganês', symbol: 'Mn', block: 'micro', method: 'Cap. 12' },
+            { id: 'Ca', name: 'Cálcio', symbol: 'Ca', block: 'macro', method: 'Cap. 9 item 9..2 - Fotometria' },
+            { id: 'S', name: 'Enxofre', symbol: 'S', block: 'macro', method: 'Cap. 10 - Gravimetria' },
+            { id: 'Mg', name: 'Magnésio', symbol: 'Mg', block: 'macro', method: 'Cap. 9 item 9..3 - Fotometria' },
+            { id: 'CO', name: 'Carbono Orgânico*', symbol: 'CO', block: 'organic', method: 'Cálculo' },
+            { id: 'MO', name: 'Matéria Orgânica*', symbol: 'MO', block: 'organic', method: 'Queima a 550°C' },
+            { id: 'Um', name: 'Umidade a 65°C', symbol: 'Um', block: 'organic', method: 'Estufa' },
+            { id: 'pH', name: 'pH', symbol: 'pH', block: 'organic', unit: ' ', method: 'pHmetro' },
+            { id: 'CTC', name: 'Capacidade Troca Cátions*', symbol: 'CTC', block: 'organic', unit: 'mmol/kg', method: 'Cap. 19' },
+            { id: 'CN', name: 'Relação C/N', symbol: 'C/N', block: 'organic', unit: ' ', method: '***' },
+            { id: 'Si', name: 'Silício', symbol: 'Si', block: 'micro', method: '***' },
+            { id: 'Densidade', name: 'Densidade', symbol: ' ', block: 'micro', unit: 'g/dm³', method: ' ' }
+        ];
+
+        const EXTRATO_META = [
+            { id: 'AH', name: 'Ác. Húmico*', symbol: 'AH', method: 'Cap. III, Item E-14 - Volumetria' },
+            { id: 'EHT', name: 'Ext. Húmico Total*', symbol: 'EHT', method: 'Cap. III, Item E-14 - Volumetria' },
+            { id: 'AF', name: 'Ác. Fúlvico*', symbol: 'AF', method: 'Cap. III, Item E-14 - Volumetria' }
+        ];
+
+        // Default Model Data matching PDF EXACTLY
+        const DEFAULT_REPORT = {
+            laborId: "2026/2222",
+            cliente: "CLIENTE EXEMPLO",
+            propriedade: "PROPRIEDADE EXEMPLO",
+            municipio: "GOIÂNIA",
+            estado: "GO",
+            remetente: "PARTICULAR",
+            material: "ADUBO MINERAL",
+            dtEntrada: "06/07/2026",
+            dtEmissao: "07/07/2026",
+            lote: "***",
+            fabColeta: "***",
+            validade: "***",
+            registro: "***",
+            registroMapa: "00538",
+            teores: {
+                N: "9.45",
+                P2O5_total: "***",
+                P2O5_cna: "10.54",
+                P2O5_citrico: "***",
+                P2O5_agua: "***",
+                K2O: "12.63",
+                K2O_agua: "***",
+                K2O_total: "***",
+                B_total: "***",
+                Cu: "***",
+                Fe: "***",
+                Zn: "***",
+                Mn: "***",
+                Ca: "***",
+                S: "***",
+                Mg: "***",
+                CO: "***",
+                MO: "***",
+                Um: "***",
+                pH: "***",
+                CTC: "***",
+                CN: "***",
+                Si: "***",
+                Densidade: "***"
+            },
+            extratos: {
+                AH: "<0.001",
+                EHT: "<0.001",
+                AF: "<0.001"
+            },
+            fisica: {
+                peneira48: "<0.001",
+                peneira20: "<0.001",
+                peneira10: "NS"
+            }
+        };
+
+        // Manual Creation of Report
+        function createManualOrder() {
+            const manualId = "MANUAL-" + (Object.keys(appData.orders).length + 1);
+            const newReport = JSON.parse(JSON.stringify(DEFAULT_REPORT));
+            newReport.laborId = manualId;
+            newReport.cliente = "NOVO CLIENTE EXEMPLO";
+
+            appData.orders[manualId] = newReport;
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+            renderOrdersList();
+            setActiveOrder(manualId);
+        }
+
+        // Sidebar Tab Switching
+        function switchSidebarTab(tabName) {
+            if (tabName === 'editor' && !appData.activeOrderId) {
+                alert('Selecione um laudo na aba "Laudos" ou clique em "Criar Laudo Manual" para editar os dados!');
+                return;
+            }
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.id === `tab-btn-${tabName}`) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                if (panel.id === `panel-${tabName}`) panel.classList.add('active');
+                else panel.classList.remove('active');
+            });
+        }
+
+        // Drag & Drop events setup
+        const dropZone = document.getElementById('drop-zone');
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = 'var(--brand-green)';
+                dropZone.style.backgroundColor = 'rgba(30, 41, 59, 0.6)';
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.style.borderColor = '#334155';
+                dropZone.style.backgroundColor = 'rgba(30, 41, 59, 0.3)';
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                const input = document.getElementById('file-upload');
+                input.files = files;
+                handleFileSelect({ target: input });
+            }
+        });
+
+        // Date helper
+        function parseExcelDate(serial) {
+            if (!serial) return '***';
+            if (serial instanceof Date) {
+                return serial.toLocaleDateString('pt-BR');
+            }
+            if (typeof serial === 'number') {
+                const date = new Date((serial - 25569) * 86400 * 1000);
+                return date.toLocaleDateString('pt-BR');
+            }
+            return serial.toString();
+        }
+
+        function resetUploadZone() {
+            dropZone.innerHTML = `
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>Arrastar planilha aqui</span>
+                <p>ou clique para procurar (.xlsm ou .xlsx)</p>
+            `;
+            document.getElementById('list-empty-state').classList.remove('hidden');
+            document.getElementById('orders-list').classList.add('hidden');
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('preview-empty-state').classList.remove('hidden');
+            document.getElementById('report-preview-wrapper').classList.add('hidden');
+        }
+
+        function renderDropZoneUploaded(filename) {
+            dropZone.innerHTML = `
+                <div style="background-color: rgba(74, 222, 128, 0.1); padding: 8px; border-radius: 50%; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; color: #4ade80;">
+                    <i class="fa-solid fa-circle-check" style="margin: 0; font-size: 1.2rem;"></i>
+                </div>
+                <span class="block truncate" style="max-width: 280px; margin: 0 auto;" title="${filename}">${filename}</span>
+                <p style="color: #4ade80; font-weight: 600; margin-top: 4px;">Planilha Carregada</p>
+            `;
+        }
+
+        // File loading handling
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            dropZone.innerHTML = `
+                <div class="animate-spin" style="color: var(--brand-green); margin-bottom: 8px; font-size: 1.5rem;">
+                    <i class="fa-solid fa-spinner"></i>
+                </div>
+                <span>Processando dados...</span>
+            `;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+
+                    // Look for standard sheet names or default to first
+                    let wsName = workbook.SheetNames.find(name => name.toUpperCase() === 'DADOS' || name.toUpperCase() === 'DADOS DO PEDIDO') || workbook.SheetNames[0];
+                    const ws = workbook.Sheets[wsName];
+                    if (!ws) {
+                        alert('A planilha importada está vazia!');
+                        resetUploadZone();
+                        return;
+                    }
+
+                    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+                    processSpreadsheetData(rows, file.name);
+
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao processar arquivo: ' + err.message);
+                    resetUploadZone();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Reconcile values safely
+        function cleanValue(val) {
+            if (val === null || val === undefined) return 'NS';
+            const strVal = val.toString().trim().toUpperCase();
+            if (strVal === '' || strVal === '***' || strVal === '-' || strVal === 'NS' || strVal === 'NULL' || strVal === 'UNDEFINED') return 'NS';
+            return val.toString().trim();
+        }
+
+        // Flexible column index matcher ignoring accents, case, and special characters
+        function findColIndex(headers, possibleNames) {
+            const normalize = str => (str || "")
+                .toString()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^A-Z0-9]/gi, "")
+                .toUpperCase();
+
+            const targets = possibleNames.map(normalize);
+            
+            for (let i = 0; i < headers.length; i++) {
+                const hNorm = normalize(headers[i]);
+                if (!hNorm) continue;
+                if (targets.includes(hNorm)) return i;
+            }
+            
+            for (let i = 0; i < headers.length; i++) {
+                const hNorm = normalize(headers[i]);
+                if (!hNorm) continue;
+                for (const target of targets) {
+                    if (target.length >= 3 && (hNorm.includes(target) || target.includes(hNorm))) {
+                        return i;
+                    }
+                }
+            }
+            return -1;
+        }
+
+        // Dynamic columns mapper
+        function processSpreadsheetData(rows, sourceLabel) {
+            appData.orders = {};
+            appData.selectedOrders = {};
+
+            if (!rows || rows.length < 2) {
+                alert('Planilha vazia ou sem linhas de dados!');
+                resetUploadZone();
+                return;
+            }
+
+            const headers = rows[0].map(h => (h || "").toString().trim());
+            
+            // Map column indices flexibly
+            const colMap = {
+                laborId: findColIndex(headers, ["N LABOR", "LABORATORIO", "NOLABORATORIO", "LABOR", "AMOSTRA", "ID"]),
+                cliente: findColIndex(headers, ["INTERESSADO", "CLIENTE", "NOME"]),
+                propriedade: findColIndex(headers, ["PROPRIEDADE", "FAZENDA", "SITIO"]),
+                municipio: findColIndex(headers, ["MUNICIPIO", "CIDADE"]),
+                estado: findColIndex(headers, ["UF", "ESTADO"]),
+                remetente: findColIndex(headers, ["REMETENTE", "SOLICITANTE"]),
+                material: findColIndex(headers, ["MATERIAL", "PRODUTO"]),
+                dtEntrada: findColIndex(headers, ["ENTRADA", "DTENTRADA", "DATAENTRADA", "DATA DE ENTRADA"]),
+                dtEmissao: findColIndex(headers, ["EMISSAO", "DTEMISSAO", "DATAEMISSAO", "DATA DE EMISSAO"]),
+                lote: findColIndex(headers, ["LOTE/QTDE", "LOTE", "LOTEQTDE"]),
+                fabColeta: findColIndex(headers, ["FAB/COLETA", "FABRICAÇÃO", "FABRICACAO", "COLETA"]),
+                validade: findColIndex(headers, ["VALIDADE"]),
+                registro: findColIndex(headers, ["REGISTRO"]),
+                registroMapa: findColIndex(headers, ["REGISTRO MAPA", "REGISTROMAPA", "MAPA"]),
+
+                // Chemical parameters
+                N: findColIndex(headers, ["NITROGENIO", "N", "NITROGENIO TOTAL"]),
+                P2O5_total: findColIndex(headers, ["FOSFORO TOTAL", "P2O5 TOTAL", "PTOTAL"]),
+                P2O5_cna: findColIndex(headers, ["FOSFORO CNA+H2O", "FOSFORO CNA", "P2O5 CNA+H2O", "P2O5 CNA"]),
+                P2O5_citrico: findColIndex(headers, ["FOSFORO CITRICO", "P2O5 CITRICO"]),
+                P2O5_agua: findColIndex(headers, ["FOSFORO AGUA", "FOSFORO EM AGUA", "P2O5 AGUA"]),
+                K2O: findColIndex(headers, ["POTASSIO CNA+H2O", "POTASSIO CNA", "POTASSIO", "K2O"]),
+                K2O_agua: findColIndex(headers, ["POTASSIO AGUA", "POTASSIO EM AGUA", "K2O AGUA"]),
+                K2O_total: findColIndex(headers, ["POTASSIO TOTAL", "K2O TOTAL"]),
+                B_total: findColIndex(headers, ["BORO TOTAL", "BORO", "B TOTAL"]),
+                Cu: findColIndex(headers, ["COBRE", "CU"]),
+                Fe: findColIndex(headers, ["FERRO", "FE"]),
+                Zn: findColIndex(headers, ["ZINCO", "ZN"]),
+                Mn: findColIndex(headers, ["MANGANES", "MN"]),
+                Ca: findColIndex(headers, ["CALCIO", "CA"]),
+                S: findColIndex(headers, ["ENXOFRE", "S"]),
+                Mg: findColIndex(headers, ["MAGNESIO", "MG"]),
+                CO: findColIndex(headers, ["CARBONO ORGANICO", "CARBONO", "CO"]),
+                MO: findColIndex(headers, ["MATERIA ORGANICA", "MO"]),
+                Um: findColIndex(headers, ["UMIDADE", "UMIDADE A 65C", "UM"]),
+                pH: findColIndex(headers, ["PH"]),
+                CTC: findColIndex(headers, ["CTC", "CAPACIDADE TROCA CATIONS"]),
+                CN: findColIndex(headers, ["RELACAO C/N", "RELACAO CN", "CN"]),
+                Si: findColIndex(headers, ["SILICIO", "SI"]),
+                Densidade: findColIndex(headers, ["DENSIDADE"]),
+
+                AH: findColIndex(headers, ["AC. HUMICO", "ACIDO HUMICO", "AH"]),
+                EHT: findColIndex(headers, ["EXT. HUMICO TOTAL", "EXTRATO HUMICO TOTAL", "EHT"]),
+                AF: findColIndex(headers, ["AC. FULVICO", "ACIDO FULVICO", "AF"]),
+
+                peneira48: findColIndex(headers, ["PENEIRA 4.8", "PENEIRA 48"]),
+                peneira20: findColIndex(headers, ["PENEIRA 2.0", "PENEIRA 20"]),
+                peneira10: findColIndex(headers, ["PENEIRA 1.0", "PENEIRA 10"])
+            };
+
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row) continue;
+
+                // Ignore empty rows or repeated header rows
+                const firstVal = row[0] !== null && row[0] !== undefined ? row[0].toString().trim() : '';
+                if (!firstVal && !row.some(c => c !== null && c !== undefined && c !== '')) continue;
+                if (firstVal.toUpperCase() === 'N LABOR' || firstVal.toUpperCase() === 'Nº LABOR') continue;
+
+                const laborId = colMap.laborId !== -1 && row[colMap.laborId] !== null && row[colMap.laborId] !== undefined ? row[colMap.laborId].toString().trim() : (firstVal || '***');
+
+                const report = {
+                    laborId: laborId,
+                    cliente: colMap.cliente !== -1 ? cleanValue(row[colMap.cliente]) : '***',
+                    propriedade: colMap.propriedade !== -1 ? cleanValue(row[colMap.propriedade]) : '***',
+                    municipio: colMap.municipio !== -1 ? cleanValue(row[colMap.municipio]) : '***',
+                    estado: colMap.estado !== -1 ? cleanValue(row[colMap.estado]) : '***',
+                    remetente: colMap.remetente !== -1 ? cleanValue(row[colMap.remetente]) : '***',
+                    material: colMap.material !== -1 ? cleanValue(row[colMap.material]) : 'ADUBO MINERAL',
+                    dtEntrada: colMap.dtEntrada !== -1 ? parseExcelDate(row[colMap.dtEntrada]) : '***',
+                    dtEmissao: colMap.dtEmissao !== -1 ? parseExcelDate(row[colMap.dtEmissao]) : '***',
+                    lote: colMap.lote !== -1 ? cleanValue(row[colMap.lote]) : '***',
+                    fabColeta: colMap.fabColeta !== -1 ? cleanValue(row[colMap.fabColeta]) : '***',
+                    validade: colMap.validade !== -1 ? cleanValue(row[colMap.validade]) : '***',
+                    registro: colMap.registro !== -1 ? cleanValue(row[colMap.registro]) : '***',
+                    registroMapa: colMap.registroMapa !== -1 ? cleanValue(row[colMap.registroMapa]) : '00538',
+
+                    teores: {
+                        N: colMap.N !== -1 ? cleanValue(row[colMap.N]) : 'NS',
+                        P2O5_total: colMap.P2O5_total !== -1 ? cleanValue(row[colMap.P2O5_total]) : 'NS',
+                        P2O5_cna: colMap.P2O5_cna !== -1 ? cleanValue(row[colMap.P2O5_cna]) : 'NS',
+                        P2O5_citrico: colMap.P2O5_citrico !== -1 ? cleanValue(row[colMap.P2O5_citrico]) : 'NS',
+                        P2O5_agua: colMap.P2O5_agua !== -1 ? cleanValue(row[colMap.P2O5_agua]) : 'NS',
+                        K2O: colMap.K2O !== -1 ? cleanValue(row[colMap.K2O]) : 'NS',
+                        K2O_agua: colMap.K2O_agua !== -1 ? cleanValue(row[colMap.K2O_agua]) : 'NS',
+                        K2O_total: colMap.K2O_total !== -1 ? cleanValue(row[colMap.K2O_total]) : 'NS',
+                        B_total: colMap.B_total !== -1 ? cleanValue(row[colMap.B_total]) : 'NS',
+                        Cu: colMap.Cu !== -1 ? cleanValue(row[colMap.Cu]) : 'NS',
+                        Fe: colMap.Fe !== -1 ? cleanValue(row[colMap.Fe]) : 'NS',
+                        Zn: colMap.Zn !== -1 ? cleanValue(row[colMap.Zn]) : 'NS',
+                        Mn: colMap.Mn !== -1 ? cleanValue(row[colMap.Mn]) : 'NS',
+                        Ca: colMap.Ca !== -1 ? cleanValue(row[colMap.Ca]) : 'NS',
+                        S: colMap.S !== -1 ? cleanValue(row[colMap.S]) : 'NS',
+                        Mg: colMap.Mg !== -1 ? cleanValue(row[colMap.Mg]) : 'NS',
+                        CO: colMap.CO !== -1 ? cleanValue(row[colMap.CO]) : 'NS',
+                        MO: colMap.MO !== -1 ? cleanValue(row[colMap.MO]) : 'NS',
+                        Um: colMap.Um !== -1 ? cleanValue(row[colMap.Um]) : 'NS',
+                        pH: colMap.pH !== -1 ? cleanValue(row[colMap.pH]) : 'NS',
+                        CTC: colMap.CTC !== -1 ? cleanValue(row[colMap.CTC]) : 'NS',
+                        CN: colMap.CN !== -1 ? cleanValue(row[colMap.CN]) : 'NS',
+                        Si: colMap.Si !== -1 ? cleanValue(row[colMap.Si]) : 'NS',
+                        Densidade: colMap.Densidade !== -1 ? cleanValue(row[colMap.Densidade]) : 'NS'
+                    },
+                    extratos: {
+                        AH: colMap.AH !== -1 ? cleanValue(row[colMap.AH]) : 'NS',
+                        EHT: colMap.EHT !== -1 ? cleanValue(row[colMap.EHT]) : 'NS',
+                        AF: colMap.AF !== -1 ? cleanValue(row[colMap.AF]) : 'NS'
+                    },
+                    fisica: {
+                        peneira48: colMap.peneira48 !== -1 ? cleanValue(row[colMap.peneira48]) : 'NS',
+                        peneira20: colMap.peneira20 !== -1 ? cleanValue(row[colMap.peneira20]) : 'NS',
+                        peneira10: colMap.peneira10 !== -1 ? cleanValue(row[colMap.peneira10]) : 'NS'
+                    }
+                };
+
+                appData.orders[laborId] = report;
+            }
+
+            renderDropZoneUploaded(sourceLabel);
+            renderOrdersList();
+            filterOrders();
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+        }
+
+        // Render Sidebar List
+        function renderOrdersList() {
+            const listContainer = document.getElementById('orders-list');
+            listContainer.innerHTML = '';
+
+            const orderKeys = Object.keys(appData.orders).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+
+            orderKeys.forEach(orderId => {
+                const order = appData.orders[orderId];
+                const isSelected = appData.selectedOrders[orderId] ? 'checked' : '';
+                const isActive = appData.activeOrderId === orderId ? 'active' : '';
+
+                const orderCard = document.createElement('div');
+                orderCard.className = `order-card ${isActive}`;
+                orderCard.setAttribute('data-order-id', orderId);
+                orderCard.setAttribute('data-client', order.cliente);
+                orderCard.setAttribute('data-material', order.material);
+                orderCard.onclick = () => setActiveOrder(orderId);
+
+                orderCard.innerHTML = `
+                    <div class="order-header">
+                        <div class="order-info">
+                            <div class="order-title">
+                                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="event.stopPropagation();">
+                                    <input type="checkbox" ${isSelected} class="sample-checkbox" onchange="handleOrderCheckboxClick('${orderId}', this.checked)">
+                                    <span>Lab #${orderId}</span>
+                                </label>
+                                <span class="order-tag" title="${order.material}">${order.material}</span>
+                            </div>
+                            <div class="order-client">${order.cliente}</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
+                    </div>
+                `;
+
+                listContainer.appendChild(orderCard);
+            });
+        }
+
+        // Selection Handlers
+        function handleOrderCheckboxClick(orderId, isChecked) {
+            appData.selectedOrders[orderId] = isChecked;
+            updateActionBar();
+        }
+
+        // Action Bar update
+        function updateActionBar() {
+            const selectedIds = Object.keys(appData.selectedOrders).filter(id => appData.selectedOrders[id]);
+            const actionBar = document.getElementById('action-bar');
+            const summaryText = document.getElementById('selected-summary-text');
+
+            if (selectedIds.length > 0) {
+                actionBar.classList.remove('hidden');
+                summaryText.innerHTML = `
+                    <i class="fa-solid fa-circle-check text-green-400 mr-2"></i>
+                    <strong>${selectedIds.length}</strong> ${selectedIds.length === 1 ? 'laudo selecionado' : 'laudos selecionados'} para impressão
+                `;
+            } else {
+                actionBar.classList.add('hidden');
+            }
+        }
+
+        // Active Order Setup
+        function setActiveOrder(orderId) {
+            appData.activeOrderId = orderId;
+            const order = appData.orders[orderId];
+            if (!order) return;
+
+            document.getElementById('previewing-sample-name').textContent = `Laudo #${order.laborId} - ${order.cliente}`;
+
+            // Highlight in list
+            document.querySelectorAll('.order-card').forEach(card => {
+                if (card.getAttribute('data-order-id') === orderId) card.classList.add('active');
+                else card.classList.remove('active');
+            });
+
+            // Load values to Editor tab
+            loadOrderToEditor(order);
+            
+            // Render Report
+            renderReportHTML(order);
+
+            document.getElementById('preview-empty-state').classList.add('hidden');
+            document.getElementById('report-preview-wrapper').classList.remove('hidden');
+        }
+
+        // Search Filter
+        function filterOrders() {
+            const query = document.getElementById('search-input').value.toUpperCase().trim();
+            const cards = document.querySelectorAll('.order-card');
+
+            cards.forEach(card => {
+                const id = card.getAttribute('data-order-id').toUpperCase();
+                const client = card.getAttribute('data-client').toUpperCase();
+                const mat = card.getAttribute('data-material').toUpperCase();
+
+                if (!query || id.includes(query) || client.includes(query) || mat.includes(query)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Bind editor form fields to state
+        function loadOrderToEditor(order) {
+            document.getElementById('edit-doc-cliente').value = order.cliente;
+            document.getElementById('edit-doc-propriedade').value = order.propriedade;
+            document.getElementById('edit-doc-municipio').value = order.municipio;
+            document.getElementById('edit-doc-estado').value = order.estado;
+            document.getElementById('edit-doc-remetente').value = order.remetente;
+            document.getElementById('edit-doc-material').value = order.material;
+            document.getElementById('edit-dt-entrada').value = order.dtEntrada;
+            document.getElementById('edit-dt-emissao').value = order.dtEmissao;
+            document.getElementById('edit-lab-id').value = order.laborId;
+            document.getElementById('edit-lab-lote').value = order.lote;
+            document.getElementById('edit-lab-fab').value = order.fabColeta;
+            document.getElementById('edit-lab-validade').value = order.validade;
+            document.getElementById('edit-lab-registro').value = order.registro;
+            document.getElementById('edit-lab-mapa').value = order.registroMapa;
+
+            // Load dynamic chemical parameters
+            const container = document.getElementById('parameters-editor-container');
+            container.innerHTML = '';
+
+            PARAMETER_META.forEach(p => {
+                const val = order.teores[p.id] || 'NS';
+                const div = document.createElement('div');
+                div.className = 'editor-field';
+                div.innerHTML = `
+                    <label>${p.name} (${p.symbol})</label>
+                    <input type="text" value="${val}" oninput="updateChemicalField('${p.id}', this.value)" />
+                `;
+                container.appendChild(div);
+            });
+
+            // Extratos
+            document.getElementById('edit-param-AH').value = order.extratos.AH || 'NS';
+            document.getElementById('edit-param-EHT').value = order.extratos.EHT || 'NS';
+            document.getElementById('edit-param-AF').value = order.extratos.AF || 'NS';
+
+            // Fisica
+            document.getElementById('edit-param-p48').value = order.fisica.peneira48 || 'NS';
+            document.getElementById('edit-param-p20').value = order.fisica.peneira20 || 'NS';
+            document.getElementById('edit-param-p10').value = order.fisica.peneira10 || 'NS';
+
+            // Supervisor details
+            document.getElementById('config-name').value = appData.signature.name;
+            document.getElementById('config-title').value = appData.signature.title;
+            document.getElementById('config-crea').value = appData.signature.crea;
+        }
+
+        // Live fields updaters
+        function updateDocumentField(field, val) {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            
+            // If the user modified the Labor ID, update keys
+            if (field === 'laborId') {
+                const oldId = appData.activeOrderId;
+                if (!val.trim() || appData.orders[val]) {
+                    return; // Prevent empty or duplicate key renaming
+                }
+                order.laborId = val;
+                appData.orders[val] = order;
+                delete appData.orders[oldId];
+                appData.activeOrderId = val;
+                
+                // Keep checkboxes selection active
+                if (appData.selectedOrders[oldId]) {
+                    appData.selectedOrders[val] = true;
+                    delete appData.selectedOrders[oldId];
+                }
+                
+                renderOrdersList();
+            } else {
+                order[field] = val;
+            }
+            renderReportHTML(order);
+        }
+
+        function updateChemicalField(paramId, val) {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            order.teores[paramId] = val;
+            renderReportHTML(order);
+        }
+
+        function updateExtratoField(field, val) {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            order.extratos[field] = val;
+            renderReportHTML(order);
+        }
+
+        function updateFisicaField(field, val) {
+            if (!appData.activeOrderId) return;
+            const order = appData.orders[appData.activeOrderId];
+            order.fisica[field] = val;
+            renderReportHTML(order);
+        }
+
+        function updateSignatureSettings(field, val) {
+            appData.signature[field] = val;
+            if (appData.activeOrderId) {
+                renderReportHTML(appData.orders[appData.activeOrderId]);
+            }
+        }
+
+        function updateLayoutType(type) {
+            appData.layoutType = type;
+            if (appData.activeOrderId) {
+                renderReportHTML(appData.orders[appData.activeOrderId]);
+            }
+        }
+
+        // -----------------------------------------------------------------------------
+        // RENDER A4 DYNAMIC DOCUMENT GENERATION (MODERNO vs CLÁSSICO)
+        // -----------------------------------------------------------------------------
+        function renderReportHTML(order) {
+            const previewContainer = document.getElementById('single-report-preview');
+            const documentHTML = generateDocumentContent(order);
+            previewContainer.innerHTML = documentHTML;
+        }
+
+        function generateDocumentContent(order) {
+            const contentHTML = generateClassicLayout(order);
+
+            return `
+                <div class="a4-container mx-auto relative shadow-sm text-gray-800">
+                    <!-- Top border green bar asset (glued to borders) -->
+                    <img src="img/topo_barra.png" class="top-stripe" />
+                    
+                    <!-- Watermark leaf asset in background -->
+                    <img src="img/folha_marca_agua.png" class="watermark-bg" />
+                    
+                    <!-- Top Header -->
+                    <div class="doc-header">
+                        <div class="logo-box">
+                            <img src="img/logo.png" alt="Solo & Companhia Logo" />
+                            <div class="header-divider"></div>
+                            <div class="header-title-box">
+                                <span class="header-title-main">Relatório de Análise</span>
+                                <div class="flex items-center gap-1.5 mt-0.5">
+                                    <span class="header-title-sub" style="font-size: 8.5pt; color: #718096; font-weight: 700;">
+                                        <i class="fa-solid fa-leaf text-green-600"></i> Fertilizante
+                                    </span>
+                                    <span class="text-[7pt] font-extrabold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">MAPA: ${order.registroMapa}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="tecnica-card">
+                            <div class="tecnica-info">
+                                <span class="tecnica-name">${appData.signature.name}</span>
+                                <span class="tecnica-title">${appData.signature.title}</span>
+                                <span class="tecnica-crea">${appData.signature.crea}</span>
+                            </div>
+                            <div class="tecnica-signature">
+                                <img src="img/assinatura.png" alt="Assinatura" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="metadata-card">
+                        <div class="meta-item">
+                            <i class="fa-regular fa-user"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Interessado:</span>
+                                <span class="meta-val" title="${order.cliente}">${order.cliente}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-location-dot"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Propriedade:</span>
+                                <span class="meta-val" title="${order.propriedade}">${order.propriedade}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-map"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Município - UF:</span>
+                                <span class="meta-val" title="${order.municipio} - ${order.estado}">${order.municipio} - ${order.estado}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-leaf"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Remetente:</span>
+                                <span class="meta-val" title="${order.remetente}">${order.remetente}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-solid fa-flask-vial"></i>
+                            <div class="meta-content">
+                                <span class="meta-lbl">Material:</span>
+                                <span class="meta-val" title="${order.material}">${order.material}</span>
+                            </div>
+                        </div>
+                        <div class="meta-item">
+                            <i class="fa-regular fa-calendar-check" style="margin-top: 2px;"></i>
+                            <div style="display: flex; gap: 20px; width: 100%;">
+                                <div class="meta-content">
+                                    <span class="meta-lbl">Entrada</span>
+                                    <span class="meta-val" title="${order.dtEntrada}">${order.dtEntrada}</span>
+                                </div>
+                                <div class="meta-content">
+                                    <span class="meta-lbl">Emissão</span>
+                                    <span class="meta-val" title="${order.dtEmissao}">${order.dtEmissao}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lab Details Table Strip -->
+                    <div class="lab-details-strip">
+                        <div class="lab-item"><span class="lab-lbl">Nº Laboratório</span><span class="lab-val">${order.laborId}</span></div>
+                        <div class="lab-item"><span class="lab-lbl">Lote/Qtde</span><span class="lab-val">${order.lote}</span></div>
+                        <div class="lab-item"><span class="lab-lbl">Fab/Coleta</span><span class="lab-val">${order.fabColeta}</span></div>
+                        <div class="lab-item"><span class="lab-lbl">Validade</span><span class="lab-val">${order.validade}</span></div>
+                        <div class="lab-item"><span class="lab-lbl">Registro</span><span class="lab-val">${order.registro}</span></div>
+                    </div>
+
+                    <!-- Dynamic Layout Section -->
+                    ${contentHTML}
+
+
+
+
+
+                    <!-- Footer Address Bar -->
+                    <div class="doc-footer-bar" style="display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 6.8pt; padding: 4px; background-color: var(--brand-green); color: white; border-radius: 4px; margin-top: 3px; height: auto;">
+                        <span style="font-weight: 800; letter-spacing: 0.03em;">GOIÂNIA | BARREIRAS | LUIS EDUARDO MAGALHÃES</span>
+                        <span style="opacity: 0.5;">•</span>
+                        <span>Tel/Whatsapp: (62) 3261-4562 / (77) 99860-4562</span>
+                        <span style="opacity: 0.5;">•</span>
+                        <span>www.soloecia.com.br</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ----------------------------------------------------
+        // CLASSIC SINGLE TABLE LAYOUT
+        // ----------------------------------------------------
+        function generateClassicLayout(order) {
+            let rowHTML = '';
+            
+            PARAMETER_META.forEach(p => {
+                const val = order.teores[p.id] || 'NS';
+                const unit = p.unit !== undefined ? p.unit : '%';
+                rowHTML += `
+                    <tr>
+                        <td class="param-name">${p.name}</td>
+                        <td class="font-bold text-gray-700">${p.symbol}</td>
+                        <td>${unit}</td>
+                        <td class="highlight-val">${val}</td>
+                        <td class="text-left text-gray-600 pl-4" style="font-size: 7.5pt;">${p.method}</td>
+                    </tr>
+                `;
+            });
+
+            let extratosHTML = '';
+            EXTRATO_META.forEach(p => {
+                const val = order.extratos[p.id] || 'NS';
+                extratosHTML += `
+                    <tr>
+                        <td class="text-left font-bold" style="padding-left:10px;">${p.name}</td>
+                        <td class="font-bold">${p.symbol}</td>
+                        <td class="highlight-val">${val}</td>
+                        <td class="text-left text-gray-500 text-[7pt]">${p.method}</td>
+                    </tr>
+                `;
+            });
+
+            let fisicaHTML = `
+                <tr>
+                    <td class="text-left pl-3 font-semibold">Peneira 4.8 mm</td>
+                    <td class="highlight-val">${order.fisica.peneira48 || 'NS'}</td>
+                </tr>
+                <tr>
+                    <td class="text-left pl-3 font-semibold">Peneira 2.0 mm</td>
+                    <td class="highlight-val">${order.fisica.peneira20 || 'NS'}</td>
+                </tr>
+                <tr>
+                    <td class="text-left pl-3 font-semibold">Peneira 1.0 mm</td>
+                    <td class="highlight-val">${order.fisica.peneira10 || 'NS'}</td>
+                </tr>
+            `;
+
+            return `
+                <!-- Title bar -->
+                <div class="recomendacao-title-bar">RELATÓRIO DE ANÁLISE: FERTILIZANTE MINERAL/ORGANO/ORGANOMINERAL</div>
+
+                <!-- Main Analysis Results Table -->
+                <table class="doc-table">
+                    <thead>
+                        <tr>
+                            <th colspan="2" style="width: 35%; text-align: left; padding-left: 10px;">PARÂMETRO ANALISADO</th>
+                            <th style="width: 10%;">Unidade</th>
+                            <th style="width: 15%;">Resultados</th>
+                            <th style="text-align: left; padding-left: 16px;">Portaria S D A 1110 13/05/2024</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowHTML}
+                    </tbody>
+                </table>
+
+                <!-- Bottom Extratos & Fisica tables side by side -->
+                <div class="subtables-container">
+                    <div class="subtable-box">
+                        <div class="subtable-title">EXTRATOS HÚMICOS</div>
+                        <table class="doc-table">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left; padding-left: 10px;">PARÂMETRO</th>
+                                    <th>SIGLA</th>
+                                    <th>%</th>
+                                    <th style="text-align:left;">MÉTODO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extratosHTML}
+                            </tbody>
+                        </table>
+                        <span class="text-[7pt] text-gray-500 font-bold mt-1 pl-1">*-Base Seca | *** - Não Solicitado.</span>
+                    </div>
+
+                    <div class="subtable-box">
+                        <div class="subtable-title">ANÁLISE FÍSICA (GRANULOMETRIA)</div>
+                        <table class="doc-table">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left; padding-left:10px;">PENEIRA</th>
+                                    <th>% RETIDO</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${fisicaHTML}
+                            </tbody>
+                        </table>
+                        <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; padding-top: 6px;">
+                            <img src="img/selo_iac.png" alt="Ensaio de Proficiência IAC" style="height: 54px; width: auto; object-fit: contain;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nota de Responsabilidade Card (with enlarged QR Code) -->
+                <div class="responsabilidade-card" style="border: 1px solid var(--brand-green-border); border-radius: 6px; padding: 6px 10px; margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; background-color: #fafcfb; position: relative; z-index: 10;">
+                    <div style="font-size: 6.8pt; color: var(--text-dark); line-height: 1.35; text-align: justify; font-weight: 500;">
+                        <strong style="color: var(--brand-green); font-weight: 800;">Nota de responsabilidade:</strong> O Laboratório Solo & Companhia não se responsabiliza pela coleta de amostras nem por falhas decorrentes dela; os resultados referem-se estritamente ao material recebido. O laudo só é válido se reproduzido na íntegra, sendo proibida qualquer alteração posterior à sua emissão. As amostras são descartadas após 30 dias.
+                    </div>
+                    <div class="qr-code-footer" style="display: flex; align-items: center; gap: 8px; border-left: 1.5px solid var(--brand-green-border); padding-left: 12px; height: 50px;">
+                        <div style="display: flex; flex-direction: column; text-align: right; justify-content: center; line-height: 1.1;">
+                            <span style="font-size: 8pt; font-weight: 800; color: var(--brand-green); text-transform: uppercase; letter-spacing: 0.02em;">Fale Conosco</span>
+                            <span style="font-size: 6.5pt; color: var(--text-muted); font-weight: 550;">Suporte Solo & Cia</span>
+                        </div>
+                        <img src="img/qrcode.png" alt="QR Code Fale Conosco" style="width: 46px; height: 46px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px; background-color: #fff;" />
+                    </div>
+                </div>
+            `;
+        }
+
+        // ----------------------------------------------------
+        // MODERN 4-BLOCK LAYOUT
+        // ----------------------------------------------------
+        function generateModernLayout(order) {
+            // Block 1 Macronutrientes
+            let macroRows = '';
+            PARAMETER_META.filter(p => p.block === 'macro').forEach(p => {
+                macroRows += `
+                    <tr>
+                        <td class="param-name" style="padding: 2.5px 6px;">${p.name} (${p.symbol})</td>
+                        <td class="highlight-val" style="padding: 2.5px 6px;">${order.teores[p.id]}</td>
+                        <td class="text-left text-gray-500" style="padding: 2.5px 6px; font-size:7pt;">${p.method}</td>
+                    </tr>
+                `;
+            });
+
+            // Block 2 Micronutrientes
+            let microRows = '';
+            PARAMETER_META.filter(p => p.block === 'micro').forEach(p => {
+                microRows += `
+                    <tr>
+                        <td class="param-name" style="padding: 2.5px 6px;">${p.name} (${p.symbol})</td>
+                        <td class="highlight-val" style="padding: 2.5px 6px;">${order.teores[p.id]}</td>
+                        <td class="text-left text-gray-500" style="padding: 2.5px 6px; font-size:7pt;">${p.method}</td>
+                    </tr>
+                `;
+            });
+
+            // Block 3 Caracteristicas & Extratos
+            let organicRows = '';
+            PARAMETER_META.filter(p => p.block === 'organic').forEach(p => {
+                organicRows += `
+                    <tr>
+                        <td class="param-name" style="padding: 2.5px 6px;">${p.name}</td>
+                        <td class="highlight-val" style="padding: 2.5px 6px;">${order.teores[p.id]}</td>
+                        <td class="text-left text-gray-500" style="padding: 2.5px 6px; font-size:7pt;">${p.method}</td>
+                    </tr>
+                `;
+            });
+            EXTRATO_META.forEach(p => {
+                organicRows += `
+                    <tr>
+                        <td class="param-name" style="padding: 2.5px 6px; font-weight:700;">${p.name}</td>
+                        <td class="highlight-val" style="padding: 2.5px 6px;">${order.extratos[p.id]}</td>
+                        <td class="text-left text-gray-500" style="padding: 2.5px 6px; font-size:7pt;">${p.method}</td>
+                    </tr>
+                `;
+            });
+
+            // Block 4 Análise Física & Observações
+            let fisicaRows = `
+                <tr>
+                    <td class="param-name" style="padding: 3px 6px;">Peneira 4.8 mm</td>
+                    <td class="highlight-val" style="padding: 3px 6px;">${order.fisica.peneira48}</td>
+                </tr>
+                <tr>
+                    <td class="param-name" style="padding: 3px 6px;">Peneira 2.0 mm</td>
+                    <td class="highlight-val" style="padding: 3px 6px;">${order.fisica.peneira20}</td>
+                </tr>
+                <tr>
+                    <td class="param-name" style="padding: 3px 6px;">Peneira 1.0 mm</td>
+                    <td class="highlight-val" style="padding: 3px 6px;">${order.fisica.peneira10}</td>
+                </tr>
+            `;
+
+            return `
+                <div class="rec-container">
+                    
+                    <!-- BLOCK 1: Macronutrientes -->
+                    <div class="rec-block">
+                        <div class="rec-left-panel">
+                            <div class="rec-circle-icon"><i class="fa-solid fa-cubes"></i></div>
+                            <span class="rec-label">1. Macronutrientes</span>
+                            <span class="rec-subtext">Minerais essenciais para nutrição vegetal primária.</span>
+                        </div>
+                        <div class="rec-right-panel">
+                            <table class="doc-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:left; padding-left:10px;">PARÂMETRO</th>
+                                        <th>RESULTADO (%)</th>
+                                        <th style="text-align:left;">MÉTODO DE ANÁLISE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${macroRows}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- BLOCK 2: Micronutrientes -->
+                    <div class="rec-block">
+                        <div class="rec-left-panel">
+                            <div class="rec-circle-icon"><i class="fa-solid fa-seedling"></i></div>
+                            <span class="rec-label">2. Micronutrientes</span>
+                            <span class="rec-subtext">Teores minerais requeridos em menores quantidades.</span>
+                        </div>
+                        <div class="rec-right-panel">
+                            <table class="doc-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:left; padding-left:10px;">PARÂMETRO</th>
+                                        <th>RESULTADO (%)</th>
+                                        <th style="text-align:left;">MÉTODO DE ANÁLISE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${microRows}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- BLOCK 3: Características e Extratos -->
+                    <div class="rec-block">
+                        <div class="rec-left-panel">
+                            <div class="rec-circle-icon"><i class="fa-solid fa-flask"></i></div>
+                            <span class="rec-label">3. Orgânicos & Extratos</span>
+                            <span class="rec-subtext">CTC, Carbono, Matéria Orgânica e frações húmicas.</span>
+                        </div>
+                        <div class="rec-right-panel">
+                            <table class="doc-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:left; padding-left:10px;">PARÂMETRO</th>
+                                        <th>RESULTADO</th>
+                                        <th style="text-align:left;">MÉTODO DE ANÁLISE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${organicRows}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- BLOCK 4: Análise Física e Observações -->
+                    <div class="rec-block">
+                        <div class="rec-left-panel">
+                            <div class="rec-circle-icon"><i class="fa-solid fa-filter"></i></div>
+                            <span class="rec-label">4. Análise Física</span>
+                            <span class="rec-subtext">Granulometria e orientações do controle analítico.</span>
+                        </div>
+                        <div class="rec-right-panel" style="display:grid; grid-template-columns: 1.2fr 2fr; gap:12px; align-items:center;">
+                            <table class="doc-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:left; padding-left:6px;">PENEIRA</th>
+                                        <th>% RETIDO</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${fisicaRows}
+                                </tbody>
+                            </table>
+                            <div class="flex flex-col">
+                                <span class="text-[7.5pt] font-bold text-emerald-800 uppercase mb-1">Manejo de Coletas</span>
+                                <ul class="rec-bullet-list">
+                                    <li>*-Base Seca | *** - Não Solicitado.</li>
+                                    <li>Amostras permanecem guardadas por 30 dias após emissão.</li>
+                                    <li>Laudo em conformidade com Normas IN 037/2017 do MAPA.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            `;
+        }
+
+        // ----------------------------------------------------
+        // PRINT TRIGGER LOGIC
+        // ----------------------------------------------------
+        function printSelected() {
+            const selectedIds = Object.keys(appData.selectedOrders).filter(id => appData.selectedOrders[id]);
+            if (selectedIds.length === 0) {
+                alert('Nenhum laudo selecionado para imprimir!');
+                return;
+            }
+
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = '';
+
+            selectedIds.forEach(orderId => {
+                const order = appData.orders[orderId];
+                if (order) {
+                    const docContent = generateDocumentContent(order);
+                    printArea.innerHTML += docContent;
+                }
+            });
+
+            window.print();
+        }
+
+        // Load Default State on Launch
+        window.addEventListener('DOMContentLoaded', () => {
+            // Load DEFAULT_REPORT into app state
+            appData.orders[DEFAULT_REPORT.laborId] = JSON.parse(JSON.stringify(DEFAULT_REPORT));
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+            renderOrdersList();
+            setActiveOrder(DEFAULT_REPORT.laborId);
+
+            // Load saved Google Sheets URL
+            const savedUrl = localStorage.getItem('google_sheets_adubo_url');
+            if (savedUrl) {
+                document.getElementById('script-url-input').value = savedUrl;
+            }
+        });
+
+        // ----------------------------------------------------
+        // GOOGLE SHEETS SYNC LOGIC
+        // ----------------------------------------------------
+        function syncWithGoogleSheets() {
+            const urlInput = document.getElementById('script-url-input');
+            const url = urlInput.value.trim();
+            if (!url) {
+                alert('Por favor, insira o link da Planilha Google!');
+                return;
+            }
+
+            // Save URL to localStorage
+            localStorage.setItem('google_sheets_adubo_url', url);
+
+            // Change icon to spinner
+            const syncIcon = document.getElementById('sync-icon');
+            syncIcon.className = 'fa-solid fa-sync animate-spin';
+
+            // Show loading state in Dropzone
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.innerHTML = `
+                <div class="animate-spin" style="color: var(--brand-green); margin-bottom: 8px; font-size: 1.5rem;">
+                    <i class="fa-solid fa-spinner"></i>
+                </div>
+                <span>Conectando ao Google Sheets...</span>
+            `;
+
+            // Extract Spreadsheet ID
+            const sheetIdMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+            if (!sheetIdMatch) {
+                alert('URL de planilha inválida! Certifique-se de copiar o link completo da Planilha Google (docs.google.com/spreadsheets/d/.../edit).');
+                resetUploadZone();
+                syncIcon.className = 'fa-solid fa-sync';
+                return;
+            }
+
+            const spreadsheetId = sheetIdMatch[1];
+            
+            // Fetch first sheet using Google Viz API
+            loadSheetViaJSONP(spreadsheetId)
+                .then(rows => {
+                    processSpreadsheetData(rows, "Sincronizado via Google Drive");
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert('Erro ao sincronizar planilha: ' + err.message + '\n\nCertifique-se de que a planilha está compartilhada com permissão de leitura ("Qualquer pessoa com o link").');
+                    resetUploadZone();
+                })
+                .finally(() => {
+                    syncIcon.className = 'fa-solid fa-sync';
+                });
+        }
+
+        // Helper to load sheet via JSONP (CORS bypass)
+        function loadSheetViaJSONP(spreadsheetId, sheetName) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gviz_callback_' + Math.random().toString(36).substring(2, 15);
+                
+                window[callbackName] = function(response) {
+                    delete window[callbackName];
+                    if (document.body.contains(script)) document.body.removeChild(script);
+                    
+                    if (response.status !== 'ok') {
+                        reject(new Error('Erro do Google Sheets: ' + (response.errors ? response.errors[0].detailed_message : 'Desconhecido')));
+                        return;
+                    }
+                    
+                    try {
+                        const table = response.table;
+                        const rows = table.rows || [];
+                        const result = [];
+                        
+                        const numCols = Math.max(table.cols ? table.cols.length : 0, 44);
+                        
+                        // Check if table.cols contains real column header labels
+                        const hasColsHeaders = table.cols && table.cols.length > 0 && table.cols.some(c => c.label && c.label.trim() !== '' && !c.label.match(/^[A-Z]{1,2}$/i));
+                        
+                        if (hasColsHeaders) {
+                            const headerRow = table.cols.map(c => c.label || c.id || '');
+                            result.push(headerRow);
+                        }
+                        
+                        rows.forEach(r => {
+                            if (!r) return;
+                            const rowData = new Array(numCols).fill(null);
+                            if (r.c) {
+                                for (let cIdx = 0; cIdx < r.c.length; cIdx++) {
+                                    const cell = r.c[cIdx];
+                                    if (cell) {
+                                        if (cell.f !== null && cell.f !== undefined && cell.f !== '') {
+                                            rowData[cIdx] = cell.f;
+                                        } else if (cell.v !== null && cell.v !== undefined) {
+                                            if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
+                                                const parts = cell.v.match(/\d+/g);
+                                                if (parts && parts.length >= 3) {
+                                                    rowData[cIdx] = new Date(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+                                                } else {
+                                                    rowData[cIdx] = cell.v;
+                                                }
+                                            } else {
+                                                rowData[cIdx] = cell.v;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            result.push(rowData);
+                        });
+                        
+                        resolve(result);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                
+                const script = document.createElement('script');
+                let url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=responseHandler:${callbackName}`;
+                if (sheetName) {
+                    url += `&sheet=${encodeURIComponent(sheetName)}`;
+                }
+                script.src = url;
+                script.onerror = () => {
+                    delete window[callbackName];
+                    if (document.body.contains(script)) document.body.removeChild(script);
+                    reject(new Error('Falha ao carregar a planilha. Verifique o compartilhamento.'));
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        // After printing, clear print-area to prevent ghost content on screen
+        window.addEventListener('afterprint', () => {
+            document.getElementById('print-area').innerHTML = '';
+        });
+    </script>
+</body>
+</html>

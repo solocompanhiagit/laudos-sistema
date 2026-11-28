@@ -1,0 +1,2270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solo & Companhia - Sistema de Emissão de Laudos de Solo</title>
+    <!-- Tailwind CSS (must load from CDN - JIT compiler) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel Parsing -->
+    <script src="js/xlsx.full.min.js"></script>
+    <!-- html2pdf.js for local PDF generation -->
+    <script src="js/html2pdf.bundle.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .a4-container {
+            width: 100%;
+            max-width: 210mm;
+            min-height: 297mm;
+            background: white;
+            padding: 8mm;
+            padding-top: 4mm; /* clearance for top green bar */
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .nut-circle {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid #9ca3af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #4b5563;
+            margin: 0 auto;
+            font-size: 9px;
+        }
+        .table-border { border-collapse: collapse; }
+        .table-border th, .table-border td { border: 1px solid #e2e8f0; }
+        .bar-red { background: linear-gradient(90deg, #f87171, #ef4444); }
+        .bar-green { background: linear-gradient(90deg, #fef08a, #a3e635, #22c55e); }
+        .bar-orange { background: linear-gradient(90deg, #22c55e, #10b981, #059669); }
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 0, 0, 0.3);
+        }
+        /* Printing logic */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                display: block !important;
+            }
+            .a4-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 8mm !important;
+                padding-top: 4mm !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+            }
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eafff0',
+                            100: '#d0fbe0',
+                            200: '#a3f5c3',
+                            500: '#008744',
+                            600: '#007038',
+                            700: '#005c2e',
+                            800: '#0a4225',
+                            900: '#042815',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+    <!-- Header bar -->
+    <header class="bg-brand-800 border-b border-brand-700/50 px-6 py-4 flex items-center justify-between shadow-lg no-print">
+        <div class="flex items-center gap-3">
+            <div class="bg-white/10 p-2 rounded-lg border border-white/10 shadow-inner">
+                <svg width="32" height="32" viewBox="0 0 100 100" class="text-white fill-current">
+                    <path d="M50 90 C30 90 20 80 20 80 C20 80 20 60 50 60 C80 60 80 80 80 80 C80 80 70 90 50 90 Z" fill="#ffffff" opacity="0.3"/>
+                    <path d="M50 60 Q50 30 30 20 Q45 20 50 40 Q55 20 70 20 Q50 30 50 60 Z" fill="#ffffff"/>
+                    <path d="M50 60 Q50 40 40 30 Q50 35 50 60 Z" fill="#e1ede6"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                    Solo & Companhia 
+                    <span class="text-xs px-2 py-0.5 bg-brand-500 rounded-full font-medium tracking-wide uppercase">Laudo de Solo</span>
+                </h1>
+                <p class="text-xs text-brand-200">Sistema de Emissão e Integração de Laudos de Solo</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="document.getElementById('file-upload').click()" class="bg-brand-500 hover:bg-brand-600 transition-all font-semibold text-sm text-white px-4 py-2 rounded-lg shadow-md hover:shadow-brand-500/20 border border-brand-400/20 flex items-center gap-2">
+                <i class="fa-solid fa-file-excel"></i> Importar Planilha
+            </button>
+            <input type="file" id="file-upload" accept=".xlsx, .xlsm" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+    </header>
+    <!-- Main Workspace -->
+    <main class="flex-1 flex overflow-hidden no-print">
+        <!-- Sidebar / Selection Panel -->
+        <section class="w-[380px] border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0">
+            <!-- Upload Drop Zone -->
+            <div id="drop-zone" class="m-4 p-6 border-2 border-dashed border-slate-700 hover:border-brand-500/60 rounded-xl bg-slate-800/40 hover:bg-slate-800/80 transition-all text-center cursor-pointer flex flex-col items-center justify-center group" onclick="document.getElementById('file-upload').click()">
+                <div class="bg-slate-800 p-3 rounded-full mb-3 text-slate-400 group-hover:text-brand-400 group-hover:scale-110 transition-all border border-slate-700/60 shadow-inner">
+                    <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300 block mb-1">Arrastar planilha Excel aqui</span>
+                <span class="text-[10px] text-slate-500">ou clique para procurar (.xlsm ou .xlsx)</span>
+            </div>
+            <!-- Manual Example Generator Button -->
+            <div class="px-4 pb-2">
+                <button onclick="loadExampleLaudo()" class="w-full bg-slate-800 hover:bg-slate-750 active:bg-slate-700 text-brand-400 hover:text-brand-300 border border-slate-700/60 rounded-xl py-2 px-4 text-xs font-bold transition duration-200 flex items-center justify-center gap-2 shadow-md">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Gerar Exemplo de Laudo (Com Histórico)</span>
+                </button>
+            </div>
+            <!-- Optional Separate History File Upload -->
+            <div class="px-4 pb-2">
+                <button onclick="document.getElementById('file-upload-history').click()" class="w-full bg-slate-800/70 hover:bg-slate-750 active:bg-slate-700 text-blue-400 hover:text-blue-300 border border-slate-700/60 rounded-xl py-1.5 px-3 text-[10px] font-bold transition duration-200 flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span id="history-upload-btn-text">Importar Histórico Separado (Opcional)</span>
+                </button>
+                <input type="file" id="file-upload-history" accept=".xlsx, .xlsm" class="hidden" onchange="handleHistoryFileSelect(event)">
+            </div>
+            <!-- Google Drive Sync Option -->
+            <div class="mx-4 mb-4 p-3 border border-slate-800 rounded-xl bg-slate-800/20 flex flex-col gap-2">
+                <label class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Sincronizar com Google Drive</label>
+                <div class="flex gap-1.5">
+                    <input type="text" id="script-url-input" placeholder="Cole a URL do Web App aqui..." class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded px-2.5 py-1.5 text-[10px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500 transition-colors">
+                    <button onclick="syncWithGoogleSheets()" class="bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-bold text-[10px] px-3 py-1.5 rounded transition duration-200 flex items-center gap-1">
+                        <i class="fa-solid fa-sync" id="sync-icon"></i>
+                        <span>Sincronizar</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Search and Info -->
+            <div class="px-4 pb-3">
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500">
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    </span>
+                    <input type="text" id="search-input" placeholder="Buscar pedido, cliente ou cultura..." class="w-full bg-slate-800/60 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500 transition-colors" oninput="filterOrders()">
+                </div>
+            </div>
+            <!-- Orders/Samples Tree list -->
+            <div class="flex-1 overflow-y-auto px-4 space-y-3 pb-6">
+                <!-- Empty state for list -->
+                <div id="list-empty-state" class="text-center py-12 text-slate-500">
+                    <i class="fa-solid fa-folder-open text-3xl mb-3 text-slate-700"></i>
+                    <p class="text-xs">Nenhuma planilha carregada</p>
+                </div>
+                <div id="orders-list" class="space-y-3 hidden">
+                    <!-- Dynamic orders list will be injected here -->
+                </div>
+            </div>
+            <!-- Years and Signature Config Settings -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40 space-y-2.5">
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                    <i class="fa-solid fa-calendar-days text-brand-400"></i> Anos Comparados
+                </h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[8px] text-slate-400 font-semibold block mb-0.5">Ano Atual</label>
+                        <input type="text" id="config-year-current" value="2026" placeholder="Atual (ex: 2026)" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                    </div>
+                    <div>
+                        <label class="text-[8px] text-blue-400 font-semibold block mb-0.5">Ano Anterior</label>
+                        <input type="text" id="config-year-previous" value="2025" placeholder="Anterior (ex: 2025)" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-blue-400 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                    </div>
+                </div>
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 pt-1.5 border-t border-slate-800/60">
+                    <i class="fa-solid fa-signature text-brand-400"></i> Responsável Técnica
+                </h3>
+                <div class="grid grid-cols-1 gap-2">
+                    <input type="text" id="config-name" value="Eng. Laercia Moura" placeholder="Nome" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="config-title" value="Eng. Agrônoma" placeholder="Título" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                        <input type="text" id="config-crea" value="CREA-GO 8903/D" placeholder="Registro" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- Main Panel (Report Preview & Actions) -->
+        <section class="flex-1 bg-slate-950 flex flex-col overflow-hidden relative">
+            <!-- Selection Summary & Actions bar -->
+            <div id="action-bar" class="bg-slate-900 border-b border-slate-800/80 px-6 py-3 flex items-center justify-between hidden">
+                <div class="flex items-center gap-4">
+                    <span id="selected-summary-text" class="text-xs text-slate-300 font-medium">Nenhum laudo selecionado</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="printSelected()" class="bg-brand-600 hover:bg-brand-500 transition-all font-semibold text-xs text-white px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md">
+                        <i class="fa-solid fa-print"></i> Imprimir Selecionados
+                    </button>
+                    <button onclick="downloadSelectedPDF()" class="bg-slate-750 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-all font-semibold text-xs px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md">
+                        <i class="fa-solid fa-file-pdf"></i> Baixar PDFs Selecionados
+                    </button>
+                </div>
+            </div>
+            <!-- Preview Workspace -->
+            <div class="flex-1 overflow-y-auto p-8 flex justify-center items-start relative">
+                <!-- App empty state -->
+                <div id="preview-empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                    <div class="w-20 h-20 bg-slate-900 border border-slate-800 flex items-center justify-center rounded-2xl shadow-lg mb-4 text-slate-600">
+                        <i class="fa-solid fa-flask text-4xl"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-200 mb-1">Aguardando Importação</h3>
+                    <p class="text-xs text-slate-500 max-w-sm">Carregue a planilha Excel ao lado para gerar, visualizar e emitir os laudos de análise de solo.</p>
+                </div>
+                <!-- Report container wrapper -->
+                <div id="report-preview-wrapper" class="hidden">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4 flex items-center justify-between shadow-md">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="text-slate-400">Visualizando:</span>
+                            <span id="previewing-sample-name" class="font-bold text-slate-200">Amostra #</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="printSingleActiveSample()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-print"></i> Imprimir Laudo
+                            </button>
+                            <button onclick="downloadSingleActiveSamplePDF()" class="bg-slate-800 hover:bg-slate-750 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-pdf"></i> Baixar PDF
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Single Report A4 Sheet -->
+                    <div id="single-report-preview" class="shadow-2xl border border-slate-800 rounded-lg overflow-hidden">
+                        <!-- Dynamic report html gets loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    <!-- Hidden Printable Area (Used during print trigger only) -->
+    <div id="print-area" class="hidden"></div>
+    <script>
+        // State variables
+        let appData = {
+            references: {}, // keyed by crop name (PASTAGEM, etc.)
+            samples: {},    // keyed by laborId
+            orders: {},     // keyed by orderId -> array of samples
+            historicalSamples: {}, // keyed by talhao / laborId -> teores object
+            activeSampleId: null,
+            activeOrderId: null,
+            selectedSamples: {}, // laborId -> boolean
+            signature: {
+                name: 'Eng. Laercia Moura',
+                title: 'Eng. Agrônoma',
+                crea: 'CREA-GO 8903/D'
+            },
+            years: {
+                current: '2026',
+                previous: '2025'
+            }
+        };
+
+        // Drag & Drop events
+        const dropZone = document.getElementById('drop-zone');
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-brand-500', 'bg-slate-800');
+            }, false);
+        });
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-brand-500', 'bg-slate-800');
+            }, false);
+        });
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                const input = document.getElementById('file-upload');
+                input.files = files;
+                handleFileSelect({ target: input });
+            }
+        });
+
+        // Parse Excel Helper
+        function parseExcelDate(serial) {
+            if (!serial) return '***';
+            if (serial instanceof Date) {
+                return serial.toLocaleDateString('pt-BR');
+            }
+            if (typeof serial === 'number') {
+                const date = new Date((serial - 25569) * 86400 * 1000);
+                return date.toLocaleDateString('pt-BR');
+            }
+            return serial.toString();
+        }
+
+        function extractYearFromDate(dateStr) {
+            if (!dateStr) return null;
+            const m = dateStr.toString().match(/\b(20\d\d)\b/);
+            return m ? m[1] : null;
+        }
+
+        function parseVal(v) {
+            if (v === null || v === undefined) return null;
+            if (typeof v === 'string') {
+                const clean = v.trim().toUpperCase();
+                if (clean === 'NS' || clean === '***' || clean === '-' || clean === '') return 'NS';
+                const parsed = parseFloat(v.replace(',', '.'));
+                return isNaN(parsed) ? 'NS' : parsed;
+            }
+            return isNaN(parseFloat(v)) ? 'NS' : parseFloat(v);
+        }
+
+        // Helper to sanitize talhao / sample names and numbers
+        function cleanTalhao(val) {
+            if (val === undefined || val === null) return '';
+            const s = val.toString().trim();
+            if (s === '' || s === '-' || s === '***' || s.toUpperCase() === 'NS' || s.toUpperCase() === 'S/INF' || s.toUpperCase() === 'S/INF.') {
+                return '';
+            }
+            return s;
+        }
+
+        // File loading entry point
+        function parseSamplesRows(rowsDados, appData) {
+            appData.samples = {};
+            appData.orders = {};
+            if (!rowsDados || rowsDados.length < 1) return;
+            const r0 = (rowsDados[0] || []).map(v => (v || '').toString().trim());
+
+            const findColIndex = (headers, possibleNames, defaultIdx) => {
+                for (let name of possibleNames) {
+                    const cleanName = name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const idx = headers.findIndex(h => {
+                        if (!h) return false;
+                        const cleanH = h.toString().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                        return cleanH === cleanName || cleanH.includes(cleanName);
+                    });
+                    if (idx !== -1) return idx;
+                }
+                return defaultIdx;
+            };
+
+            const r0_upper = r0.map(v => v.toUpperCase());
+            const isMultiSheetDados = r0_upper.includes('INTERESSADO') || r0_upper.includes('CLIENTE') || 
+                                      r0_upper.includes('REMETENTE') || r0_upper.includes('PROPRIEDADE');
+            const isSingleSheetLayout = !isMultiSheetDados && (
+                r0_upper.includes('PH') || r0_upper.includes('CA+MG') || r0_upper.includes('ARGILA') || 
+                r0_upper.includes('CTC') || r0_upper.includes('LAB') || r0_upper.includes('PROF.')
+            );
+
+            const idxCliente = findColIndex(r0, ['INTERESSADO', 'CLIENTE', 'PRODUTOR', 'NOME'], 1);
+            const idxPropriedade = findColIndex(r0, ['PROPRIEDADE', 'FAZENDA', 'LOCAL'], 2);
+            const idxMunicipio = findColIndex(r0, ['MUNICÍPIO', 'MUNICIPIO', 'CIDADE'], 3);
+            const idxEstado = findColIndex(r0, ['ESTADO', 'UF'], 4);
+            const idxRemetente = findColIndex(r0, ['REMETENTE', 'SOLICITANTE'], 5);
+            const idxTalhao = findColIndex(r0, ['TALHÃO', 'TALHAO', 'IDENTIFICAÇÃO', 'IDENTIFICACAO', 'IDENT', 'GLEBA', 'LOTE', 'PIVO', 'PIVÔ', 'AMOSTRA'], 6);
+            const idxCultura = findColIndex(r0, ['CULTURA'], 7);
+            const idxDtEntrada = findColIndex(r0, ['ENTRADA'], 8);
+            const idxDtColeta = findColIndex(r0, ['COLETA'], 9);
+            const idxDtEmissao = findColIndex(r0, ['EMISSÃO', 'EMISSAO'], 10);
+            const idxPedido = findColIndex(r0, ['PEDIDO'], 11);
+            const idxProf = findColIndex(r0, ['PROFUNDIDADE', 'PROF'], 12);
+            const idxParecer = findColIndex(r0, ['PARECER', 'PARECER PRELIMINAR', 'OBSERVACAO', 'OBSERVAÇÃO', 'OBS'], 13);
+
+            let detectedYear = null;
+
+            for (let i = 1; i < rowsDados.length; i++) {
+                const row = rowsDados[i];
+                if (!row || row[0] === undefined || row[0] === null) continue;
+                const firstVal = row[0].toString().trim();
+                if (!firstVal || firstVal.toUpperCase() === 'LAB' || firstVal.toUpperCase() === 'N° LABOR' || firstVal.toUpperCase() === 'ID' || firstVal.toUpperCase() === 'N') continue;
+                const laborId = firstVal;
+                let sample = {};
+                if (isSingleSheetLayout) {
+                    const clienteVal = row[1] ? row[1].toString().trim() : 'Amostra ' + laborId;
+                    const talhaoFromRow = cleanTalhao(row[2]) || cleanTalhao(row[0]);
+                    const talhaoVal = talhaoFromRow || 'Amostra ' + laborId;
+                    const profVal = row[3] ? row[3].toString().trim() : '0 - 20 cm';
+                    sample = {
+                        laborId: laborId,
+                        cliente: clienteVal,
+                        propriedade: '***',
+                        municipio: '***',
+                        estado: '***',
+                        remetente: '***',
+                        talhao: talhaoVal,
+                        cultura: '***',
+                        dtEntrada: new Date().toLocaleDateString('pt-BR'),
+                        dtColeta: new Date().toLocaleDateString('pt-BR'),
+                        dtEmissao: new Date().toLocaleDateString('pt-BR'),
+                        pedidoId: 'PED-' + laborId,
+                        profundidade: profVal,
+                        parecer: (idxParecer >= 0 && row[idxParecer] !== undefined && row[idxParecer] !== null) ? row[idxParecer].toString().trim() : '',
+                        teores: {}
+                    };
+                } else {
+                    const pedidoId = row[idxPedido] ? row[idxPedido].toString().trim() : '***';
+                    const dtColetaStr = parseExcelDate(row[idxDtColeta]);
+                    const dtEmissaoStr = parseExcelDate(row[idxDtEmissao]);
+                    if (!detectedYear) {
+                        detectedYear = extractYearFromDate(dtColetaStr) || extractYearFromDate(dtEmissaoStr);
+                    }
+                    const talhaoExtracted = cleanTalhao(row[idxTalhao]);
+                    sample = {
+                        laborId: laborId,
+                        cliente: row[idxCliente] ? row[idxCliente].toString().trim() : '***',
+                        propriedade: row[idxPropriedade] ? row[idxPropriedade].toString().trim() : '***',
+                        municipio: row[idxMunicipio] ? row[idxMunicipio].toString().trim() : '***',
+                        estado: row[idxEstado] ? row[idxEstado].toString().trim() : '***',
+                        remetente: row[idxRemetente] ? row[idxRemetente].toString().trim() : '***',
+                        talhao: talhaoExtracted || '***',
+                        cultura: row[idxCultura] ? row[idxCultura].toString().trim() : '***',
+                        dtEntrada: parseExcelDate(row[idxDtEntrada]),
+                        dtColeta: dtColetaStr,
+                        dtEmissao: dtEmissaoStr,
+                        pedidoId: pedidoId,
+                        profundidade: row[idxProf] ? row[idxProf].toString().trim() : '0 - 20 cm',
+                        parecer: (idxParecer >= 0 && row[idxParecer] !== undefined && row[idxParecer] !== null) ? row[idxParecer].toString().trim() : '',
+                        teores: {}
+                    };
+                }
+                appData.samples[laborId] = sample;
+                const pId = sample.pedidoId || '***';
+                if (!appData.orders[pId]) {
+                    appData.orders[pId] = [];
+                }
+                appData.orders[pId].push(sample);
+            }
+
+            if (detectedYear) {
+                appData.years.current = detectedYear;
+                appData.years.previous = (parseInt(detectedYear) - 1).toString();
+                const curInput = document.getElementById('config-year-current');
+                const prevInput = document.getElementById('config-year-previous');
+                if (curInput) curInput.value = appData.years.current;
+                if (prevInput) prevInput.value = appData.years.previous;
+            }
+        }
+
+        // Generic Teores extraction function used for current and historical sheets
+        function parseTeoresFromRows(rowsTeores) {
+            if (!rowsTeores || rowsTeores.length < 1) return {};
+            const r0 = (rowsTeores[0] || []).map(v => (v || '').toString().trim().toUpperCase());
+            const r1 = (rowsTeores[1] || []).map(v => (v || '').toString().trim().toUpperCase());
+            const findCol = (name1, name2, fallbackIdx) => {
+                if (r0 && r0.length > 0) {
+                    for (let i = 0; i < Math.max(r0.length, r1.length); i++) {
+                        const h1 = r0[i] || '';
+                        const h2 = r1[i] || '';
+                        if (h1 === name1.toUpperCase()) {
+                            if (!name2) return i;
+                            if (h2 === name2.toUpperCase() || h1 === name2.toUpperCase()) return i;
+                        }
+                    }
+                }
+                return fallbackIdx;
+            };
+
+            const idx_ph_cacl2 = findCol('PH', 'CACL2', 4);
+            const idx_ph_h2o = findCol('PH', 'H2O', 5);
+            const idx_soma_ca_mg = findCol('CA+MG', null, 6);
+            const idx_ca = findCol('CA', null, 7);
+            const idx_mg = findCol('MG', null, 8);
+            const idx_al3 = findCol('AL', null, 9);
+            const idx_h_al = findCol('H+AL', null, 10);
+            // Specific locator for Potassium (mg/dm³ vs cmolc/dm³)
+            const findKCol = (isCmolc, fallbackIdx) => {
+                const targetUnit = isCmolc ? 'CMOL' : 'MG';
+                for (let i = 0; i < Math.max(r0.length, r1.length); i++) {
+                    const h0 = (r0[i] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const h1 = (r1[i] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const isK = (h0 === 'K' || h0.startsWith('K ') || h0.startsWith('K(') || h0.includes('POTASS')) && 
+                                !h0.includes('/CTC') && !h0.includes('CA/K') && !h0.includes('MG/K');
+                    if (isK) {
+                        if (h0.includes(targetUnit) || h1.includes(targetUnit)) {
+                            return i;
+                        }
+                    }
+                }
+                const kCols = [];
+                for (let i = 0; i < r0.length; i++) {
+                    const h0 = (r0[i] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                    if (h0 === 'K' || h0 === 'POTASSIO') {
+                        kCols.push(i);
+                    }
+                }
+                if (kCols.length >= 2) {
+                    return isCmolc ? kCols[1] : kCols[0];
+                }
+                return fallbackIdx;
+            };
+
+            const idx_k_mg = findKCol(false, 11);
+            const idx_k = findKCol(true, 12);
+            const idx_p_mehlich = findCol('PMELICH 1', null, 13);
+            const idx_p_resina = findCol('P RESINA', null, 14);
+            const idx_p_remanescente = findCol('PREMANESCENTE', null, 15);
+            const idx_p_relativo = findCol('PRELATIVO', null, 16);
+            const idx_p_nivel_critico = findCol('NICRIP', null, 17);
+            const idx_s_nivel_critico = findCol('NICRIS', null, 18);
+            const idx_zn_nivel_critico = findCol('NICRIZN', null, 19);
+            const idx_s_so4 = findCol('S', null, 20);
+            const idx_mo_gkg = findCol('MAT. ORG.', null, 21);
+            const idx_co = findCol('C. ORGANICO', null, 22);
+            const idx_boro = findCol('B', null, 23);
+            const idx_cobre = findCol('CU', null, 24);
+            const idx_ferro = findCol('FE', null, 25);
+            const idx_manganese = findCol('MN', null, 26);
+            const idx_zinco = findCol('ZN', null, 27);
+            const idx_na = findCol('NA', null, 28);
+            const idx_argila = findCol('ARGILA', null, 29);
+            const idx_silte = findCol('SILTE', null, 30);
+            const idx_areia = findCol('AREIA', null, 31);
+            const idx_valor_t = findCol('CTC', null, 32);
+            const idx_v_percent = findCol('V', null, 33);
+            const idx_m_percent = findCol('M', null, 34);
+            const idx_particip_ca = findCol('CA/CTC', null, 35);
+            const idx_particip_mg = findCol('MG/CTC', null, 36);
+            const idx_particip_k = findCol('K/CTC', null, 37);
+            const idx_particip_hal = findCol('H+AL/CTC', null, 38);
+            const idx_rel_ca_mg = findCol('CA/MG', null, 39);
+            const idx_rel_ca_k = findCol('CA/K', null, 40);
+            const idx_rel_mg_k = findCol('MG/K', null, 41);
+            const idx_sb = findCol('SOMA DE BASES', null, 42);
+            const idx_particip_al = findCol('AL/CTC', null, 43);
+            const idx_ctc_efetiva = findCol('CTC EFETIVA', null, 44);
+            const idx_mo = findCol('MO', null, 45);
+            const idx_parecer_teores = findCol('PARECER', null, -1);
+
+            const result = {};
+
+            for (let i = 1; i < rowsTeores.length; i++) {
+                const row = rowsTeores[i];
+                if (!row) continue;
+                const val0 = row[0] !== undefined && row[0] !== null ? row[0].toString().trim() : '';
+                const val1 = row[1] !== undefined && row[1] !== null ? row[1].toString().trim() : '';
+                const val2 = row[2] !== undefined && row[2] !== null ? row[2].toString().trim() : '';
+                if (!val0 && !val1 && !val2) continue;
+                if (val0.toUpperCase() === 'LAB' || val0.toUpperCase() === 'N° LABOR' || val0.toUpperCase() === 'ID' || val0.toUpperCase() === 'N') continue;
+
+                const getValAt = (idx) => (idx >= 0 && idx < row.length ? row[idx] : undefined);
+                const valMO = getValAt(idx_mo) !== undefined && getValAt(idx_mo) !== null && getValAt(idx_mo) !== '' 
+                    ? getValAt(idx_mo) 
+                    : getValAt(idx_mo_gkg);
+                const valK = (getValAt(idx_k_mg) !== undefined && getValAt(idx_k_mg) !== null && getValAt(idx_k_mg) !== '') 
+                    ? getValAt(idx_k_mg) 
+                    : (getValAt(idx_k) !== undefined && getValAt(idx_k) !== null && getValAt(idx_k) !== '' && parseVal(getValAt(idx_k)) !== 'NS' 
+                        ? parseVal(getValAt(idx_k)) * 391 
+                        : undefined);
+
+                const rawMO = parseVal(valMO);
+                const finalMO = (rawMO !== null && rawMO !== 'NS' && !isNaN(rawMO)) ? (rawMO / 10) : rawMO;
+
+                const rawCO = parseVal(getValAt(idx_co));
+                const finalCO = (rawCO !== null && rawCO !== 'NS' && !isNaN(rawCO)) ? (rawCO / 10) : rawCO;
+
+                const rawArgila = parseVal(getValAt(idx_argila));
+                const finalArgila = (rawArgila !== null && rawArgila !== 'NS' && !isNaN(rawArgila)) ? (rawArgila / 10) : rawArgila;
+
+                const rawSilte = parseVal(getValAt(idx_silte));
+                const finalSilte = (rawSilte !== null && rawSilte !== 'NS' && !isNaN(rawSilte)) ? (rawSilte / 10) : rawSilte;
+
+                const rawAreia = parseVal(getValAt(idx_areia));
+                const finalAreia = (rawAreia !== null && rawAreia !== 'NS' && !isNaN(rawAreia)) ? (rawAreia / 10) : rawAreia;
+
+                const teores = {
+                    ph_cacl2: parseVal(getValAt(idx_ph_cacl2)),
+                    ph_h2o: parseVal(getValAt(idx_ph_h2o)),
+                    soma_ca_mg: parseVal(getValAt(idx_soma_ca_mg)),
+                    ca: parseVal(getValAt(idx_ca)),
+                    mg: parseVal(getValAt(idx_mg)),
+                    al3: parseVal(getValAt(idx_al3)),
+                    h_al: parseVal(getValAt(idx_h_al)),
+                    k_mg: parseVal(getValAt(idx_k_mg)),
+                    k_cmolc: parseVal(getValAt(idx_k)),
+                    k: parseVal(valK),
+                    p_mehlich: parseVal(getValAt(idx_p_mehlich)),
+                    p_resina: parseVal(getValAt(idx_p_resina)),
+                    p_remanescente: parseVal(getValAt(idx_p_remanescente)),
+                    p_relativo: parseVal(getValAt(idx_p_relativo)),
+                    p_nivel_critico: parseVal(getValAt(idx_p_nivel_critico)),
+                    s_nivel_critico: parseVal(getValAt(idx_s_nivel_critico)),
+                    zn_nivel_critico: parseVal(getValAt(idx_zn_nivel_critico)),
+                    s_so4: parseVal(getValAt(idx_s_so4)),
+                    mo_gkg: parseVal(getValAt(idx_mo_gkg)),
+                    mo: finalMO,
+                    co: finalCO,
+                    boro: parseVal(getValAt(idx_boro)),
+                    cobre: parseVal(getValAt(idx_cobre)),
+                    ferro: parseVal(getValAt(idx_ferro)),
+                    manganese: parseVal(getValAt(idx_manganese)),
+                    zinco: parseVal(getValAt(idx_zinco)),
+                    na: parseVal(getValAt(idx_na)),
+                    argila: finalArgila,
+                    silte: finalSilte,
+                    areia: finalAreia,
+                    valor_t: parseVal(getValAt(idx_valor_t)),
+                    v_percent: parseVal(getValAt(idx_v_percent)),
+                    m_percent: parseVal(getValAt(idx_m_percent)),
+                    particip_ca: parseVal(getValAt(idx_particip_ca)),
+                    particip_mg: parseVal(getValAt(idx_particip_mg)),
+                    particip_k: parseVal(getValAt(idx_particip_k)),
+                    particip_hal: parseVal(getValAt(idx_particip_hal)),
+                    rel_ca_mg: parseVal(getValAt(idx_rel_ca_mg)),
+                    rel_ca_k: parseVal(getValAt(idx_rel_ca_k)),
+                    rel_mg_k: parseVal(getValAt(idx_rel_mg_k)),
+                    sb: parseVal(getValAt(idx_sb)),
+                    particip_al: parseVal(getValAt(idx_particip_al)),
+                    ctc_efetiva: parseVal(getValAt(idx_ctc_efetiva)),
+                    textura: getValAt(46) ? getValAt(46).toString().trim() : '',
+                    parecer: (idx_parecer_teores !== -1 && getValAt(idx_parecer_teores) !== undefined && getValAt(idx_parecer_teores) !== null && getValAt(idx_parecer_teores) !== '')
+                        ? getValAt(idx_parecer_teores).toString().trim()
+                        : (getValAt(47) ? getValAt(47).toString().trim() : '')
+                };
+
+                // Map by multiple potential keys for seamless cross-matching
+                [val0, val1, val2].forEach(k => {
+                    if (k) {
+                        result[k] = teores;
+                        result[k.toUpperCase()] = teores;
+                        result[k.replace(/\s+/g, '')] = teores;
+                        result[k.toUpperCase().replace(/\s+/g, '')] = teores;
+                    }
+                });
+            }
+            return result;
+        }
+
+        function processTeoresRows(rowsTeores, appData) {
+            if (!rowsTeores || rowsTeores.length < 1) return;
+            const r0_teores = (rowsTeores[0] || []).map(v => (v || '').toString().trim());
+
+            const findTeoresCol = (names, defaultIdx) => {
+                for (let name of names) {
+                    const cleanName = name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const idx = r0_teores.findIndex(h => {
+                        if (!h) return false;
+                        const cleanH = h.toString().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                        return cleanH === cleanName || cleanH.includes(cleanName);
+                    });
+                    if (idx !== -1) return idx;
+                }
+                return defaultIdx;
+            };
+
+            const idxT_lab = findTeoresCol(['LAB', 'Nº LABOR', 'NO LABOR'], 0);
+            const idxT_id = findTeoresCol(['ID', 'CODIGO', 'COD'], 1);
+            const idxT_talhao = findTeoresCol(['TALHÃO', 'TALHAO', 'IDENTIFICAÇÃO', 'IDENTIFICACAO', 'IDENT'], 2);
+            const idxT_prof = findTeoresCol(['PROFUNDIDADE', 'PROF.'], 3);
+
+            const teoresMap = parseTeoresFromRows(rowsTeores);
+            const sampleKeys = Object.keys(appData.samples || {});
+
+            // First: enrich each sample with chemical teores
+            sampleKeys.forEach(laborId => {
+                const sample = appData.samples[laborId];
+                const candidates = [
+                    sample.laborId,
+                    sample.talhao,
+                    sample.laborId ? sample.laborId.toUpperCase() : null,
+                    sample.talhao ? sample.talhao.toUpperCase() : null,
+                    sample.talhao ? sample.talhao.replace(/\s+/g, '') : null,
+                    sample.cliente
+                ].filter(Boolean);
+
+                let found = null;
+                for (let k of candidates) {
+                    if (teoresMap[k]) {
+                        found = teoresMap[k];
+                        break;
+                    }
+                }
+                if (!found && sampleKeys.length === 1) {
+                    const firstTeorKey = Object.keys(teoresMap)[0];
+                    if (firstTeorKey) found = teoresMap[firstTeorKey];
+                }
+                if (found) {
+                    sample.teores = found;
+                    if (sample.parecer && !sample.teores.parecer) {
+                        sample.teores.parecer = sample.parecer;
+                    } else if (!sample.parecer && sample.teores.parecer) {
+                        sample.parecer = sample.teores.parecer;
+                    }
+                }
+            });
+
+            // Second: cross-check rowsTeores to enrich sample.talhao and profundidade if missing or '-'
+            for (let i = 1; i < rowsTeores.length; i++) {
+                const row = rowsTeores[i];
+                if (!row) continue;
+                const valLab = cleanTalhao(row[idxT_lab]);
+                const valId = cleanTalhao(row[idxT_id]);
+                const valTalhao = cleanTalhao(row[idxT_talhao]);
+                const valProf = cleanTalhao(row[idxT_prof]);
+
+                let matched = null;
+                if (valId && appData.samples[valId]) matched = appData.samples[valId];
+                else if (valLab && appData.samples[valLab]) matched = appData.samples[valLab];
+                else {
+                    matched = sampleKeys.map(k => appData.samples[k]).find(s => 
+                        (valId && s.laborId === valId) || 
+                        (valLab && s.laborId === valLab) ||
+                        (valTalhao && s.talhao === valTalhao)
+                    );
+                }
+
+                if (matched) {
+                    // Enrich talhao if sample doesn't have a valid talhao yet
+                    if (!matched.talhao || matched.talhao === '***' || matched.talhao === '-') {
+                        if (valTalhao) {
+                            matched.talhao = valTalhao;
+                        } else if (valLab && valLab !== matched.laborId) {
+                            matched.talhao = valLab;
+                        }
+                    }
+                    // Enrich profundidade if sample doesn't have it
+                    if ((!matched.profundidade || matched.profundidade === '***' || matched.profundidade === '0 - 20 cm') && valProf) {
+                        matched.profundidade = valProf.includes('cm') ? valProf : valProf + ' cm';
+                    }
+                }
+            }
+        }
+
+        // Get matching historical teores for a given sample
+        function getHistoricalTeores(sample) {
+            if (!sample || !appData.historicalSamples) return null;
+            const candidates = [
+                sample.talhao,
+                sample.talhao ? sample.talhao.toUpperCase() : null,
+                sample.talhao ? sample.talhao.replace(/\s+/g, '') : null,
+                sample.talhao ? sample.talhao.toUpperCase().replace(/\s+/g, '') : null,
+                sample.laborId,
+                sample.laborId ? sample.laborId.toUpperCase() : null
+            ].filter(Boolean);
+
+            for (let k of candidates) {
+                if (appData.historicalSamples[k]) {
+                    return appData.historicalSamples[k];
+                }
+            }
+            return null;
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            dropZone.innerHTML = `
+                <div class="text-brand-400 animate-spin mb-3">
+                    <i class="fa-solid fa-spinner text-3xl"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300">Lendo e mapeando planilha...</span>
+                <span class="text-[10px] text-slate-500">Isso pode levar alguns segundos</span>
+            `;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+                    const findSheet = (names) => {
+                        for (let name of names) {
+                            if (workbook.Sheets[name]) return workbook.Sheets[name];
+                            const found = Object.keys(workbook.Sheets).find(k => k.trim().toUpperCase() === name.toUpperCase());
+                            if (found) return workbook.Sheets[found];
+                        }
+                        return null;
+                    };
+
+                    let wsTeores = findSheet(['VAL. TEORES', 'VAL TEORES', 'TEORES', 'VALORES', 'Worksheet', 'Planilha1', 'Sheet1', 'Amostras']);
+                    if (!wsTeores && workbook.SheetNames.length > 0) {
+                        wsTeores = workbook.Sheets[workbook.SheetNames[0]];
+                    }
+                    let wsDados = findSheet(['DADOS DO PEDIDO', 'DADOS', 'PEDIDO', 'CLIENTES']);
+                    if (!wsDados) {
+                        wsDados = wsTeores;
+                    }
+                    let wsRefer = findSheet(['REFER.', 'REFER', 'REFERENCIAS']);
+                    let wsHist = findSheet(['HISTORICO', 'HISTÓRICO', 'VAL. TEORES ANTERIOR', 'VAL TEORES ANTERIOR', 'TEORES ANTERIOR', 'ANTERIOR', 'ANO ANTERIOR']);
+
+                    if (!wsTeores || !wsDados) {
+                        alert('Não foi possível identificar a aba de dados no arquivo Excel importado.');
+                        resetUploadZone();
+                        return;
+                    }
+
+                    const rowsRefer = wsRefer ? XLSX.utils.sheet_to_json(wsRefer, { header: 1, defval: null }) : [];
+                    const rowsDados = wsDados ? XLSX.utils.sheet_to_json(wsDados, { header: 1, defval: null }) : [];
+                    const rowsTeores = wsTeores ? XLSX.utils.sheet_to_json(wsTeores, { header: 1, defval: null }) : [];
+                    const rowsHist = wsHist ? XLSX.utils.sheet_to_json(wsHist, { header: 1, defval: null }) : [];
+
+                    // Parse References
+                    appData.references = {};
+                    if (rowsRefer && rowsRefer.length > 0) {
+                        for (let i = 1; i < rowsRefer.length; i++) {
+                            const row = rowsRefer[i];
+                            if (!row || !row[0]) continue;
+                            const crop = row[0].toString().trim().toUpperCase();
+                            appData.references[crop] = {
+                                Ca: { min: parseVal(row[1]),  max: parseVal(row[2])  },
+                                Mg: { min: parseVal(row[3]),  max: parseVal(row[4])  },
+                                K:  { min: parseVal(row[5]),  max: parseVal(row[6])  },
+                                Na: { min: parseVal(row[7]),  max: parseVal(row[8])  },
+                                P_Mehlich: { min: parseVal(row[9]),  max: parseVal(row[10]) },
+                                S_SO4:  { min: parseVal(row[11]), max: parseVal(row[12]) },
+                                P_Resina:  { min: parseVal(row[13]), max: parseVal(row[14]) },
+                                P_Remanescente: { min: parseVal(row[15]), max: parseVal(row[16]) },
+                                Si: { min: parseVal(row[17]), max: parseVal(row[18]) },
+                                B:  { min: parseVal(row[19]), max: parseVal(row[20]) },
+                                Cu: { min: parseVal(row[21]), max: parseVal(row[22]) },
+                                Fe: { min: parseVal(row[23]), max: parseVal(row[24]) },
+                                Mn: { min: parseVal(row[25]), max: parseVal(row[26]) },
+                                Zn: { min: parseVal(row[27]),  max: parseVal(row[28]) },
+                                N:  { min: parseVal(row[29]),  max: parseVal(row[30]) }
+                            };
+                        }
+                    }
+
+                    // Parse Samples, Current Teores and Historical Teores
+                    parseSamplesRows(rowsDados, appData);
+                    processTeoresRows(rowsTeores, appData);
+                    if (rowsHist && rowsHist.length > 1) {
+                        appData.historicalSamples = parseTeoresFromRows(rowsHist);
+                    } else {
+                        appData.historicalSamples = {};
+                    }
+
+                    appData.selectedSamples = {};
+                    appData.activeSampleId = null;
+                    appData.activeOrderId = null;
+                    renderDropZoneUploaded(file.name);
+                    renderOrdersList();
+                    filterOrders();
+                    document.getElementById('list-empty-state').classList.add('hidden');
+                    document.getElementById('orders-list').classList.remove('hidden');
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao processar o arquivo Excel: ' + err.message);
+                    resetUploadZone();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Secondary upload for separate historical file
+        function handleHistoryFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const btnText = document.getElementById('history-upload-btn-text');
+            if (btnText) btnText.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Lendo histórico...';
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+                    const findSheet = (names) => {
+                        for (let name of names) {
+                            if (workbook.Sheets[name]) return workbook.Sheets[name];
+                            const found = Object.keys(workbook.Sheets).find(k => k.trim().toUpperCase() === name.toUpperCase());
+                            if (found) return workbook.Sheets[found];
+                        }
+                        return null;
+                    };
+
+                    let wsTeores = findSheet(['VAL. TEORES', 'VAL TEORES', 'TEORES', 'HISTORICO', 'HISTÓRICO', 'Worksheet', 'Planilha1', 'Sheet1']);
+                    if (!wsTeores && workbook.SheetNames.length > 0) {
+                        wsTeores = workbook.Sheets[workbook.SheetNames[0]];
+                    }
+
+                    if (wsTeores) {
+                        const rowsHist = XLSX.utils.sheet_to_json(wsTeores, { header: 1, defval: null });
+                        appData.historicalSamples = parseTeoresFromRows(rowsHist);
+                        if (btnText) btnText.textContent = `Histórico Carregado (${file.name})`;
+                        if (appData.activeSampleId) {
+                            setActiveSample(appData.activeSampleId);
+                        }
+                        alert(`Histórico carregado com sucesso! (${Object.keys(appData.historicalSamples).length} entradas mapeadas)`);
+                    } else {
+                        alert('Aba de teores não encontrada na planilha de histórico.');
+                        if (btnText) btnText.textContent = 'Importar Histórico Separado (Opcional)';
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao carregar arquivo de histórico: ' + err.message);
+                    if (btnText) btnText.textContent = 'Importar Histórico Separado (Opcional)';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Reset Upload Zone HTML
+        function resetUploadZone() {
+            dropZone.innerHTML = `
+                <div class="bg-slate-800 p-3 rounded-full mb-3 text-slate-400 group-hover:text-brand-400 group-hover:scale-110 transition-all border border-slate-700/60 shadow-inner">
+                    <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300 block mb-1">Arrastar planilha Excel aqui</span>
+                <span class="text-[10px] text-slate-500">ou clique para procurar (.xlsm ou .xlsx)</span>
+            `;
+            document.getElementById('list-empty-state').classList.remove('hidden');
+            document.getElementById('orders-list').classList.add('hidden');
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('preview-empty-state').classList.remove('hidden');
+            document.getElementById('report-preview-wrapper').classList.add('hidden');
+        }
+
+        function renderDropZoneUploaded(filename) {
+            dropZone.innerHTML = `
+                <div class="bg-brand-500/10 p-3 rounded-full mb-2 text-brand-400 border border-brand-500/20 shadow-inner">
+                    <i class="fa-solid fa-circle-check text-xl"></i>
+                </div>
+                <span class="text-xs font-bold text-slate-200 block truncate max-w-[280px]" title="${filename}">${filename}</span>
+                <span class="text-[9px] text-brand-400 mt-1 flex items-center gap-1 font-semibold">
+                    Planilha Carregada <i class="fa-solid fa-arrows-rotate animate-pulse text-[8px]" onclick="event.stopPropagation(); document.getElementById('file-upload').click()"></i>
+                </span>
+            `;
+        }
+
+        // Render Sidebar List
+        function renderOrdersList() {
+            const listContainer = document.getElementById('orders-list');
+            listContainer.innerHTML = '';
+            const orderKeys = Object.keys(appData.orders).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+            orderKeys.forEach(orderId => {
+                const samples = appData.orders[orderId];
+                const clientName = samples[0].cliente;
+                const cropName = samples[0].cultura;
+                const orderCard = document.createElement('div');
+                orderCard.className = `bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 rounded-xl overflow-hidden transition-all duration-200 order-item-card`;
+                orderCard.setAttribute('data-order-id', orderId);
+                orderCard.setAttribute('data-client', clientName);
+                orderCard.setAttribute('data-crop', cropName);
+                let samplesHTML = '';
+                samples.forEach(sample => {
+                    const isSelected = appData.selectedSamples[sample.laborId] ? 'checked' : '';
+                    samplesHTML += `
+                        <div class="flex items-center justify-between py-1.5 px-3 hover:bg-slate-800/50 transition-colors text-[11px] rounded-lg">
+                            <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0 pr-2">
+                                <input type="checkbox" data-labor-id="${sample.laborId}" ${isSelected} class="sample-checkbox rounded border-slate-700 bg-slate-900 text-brand-500 focus:ring-brand-500 w-3.5 h-3.5" onclick="event.stopPropagation(); handleSampleCheckboxClick(this)">
+                                <span class="font-medium text-slate-400 hover:text-slate-200 text-[10px] w-12 flex-shrink-0">Lab ${sample.laborId}</span>
+                                <span class="text-slate-200 truncate font-semibold" title="${sample.talhao}">${sample.talhao}</span>
+                            </label>
+                            <button onclick="setActiveSample('${sample.laborId}')" class="text-slate-500 hover:text-brand-400 p-1 transition-colors text-[10px] flex items-center gap-1 font-medium bg-slate-900/60 rounded border border-slate-800 hover:border-brand-500/20">
+                                Ver <i class="fa-solid fa-chevron-right text-[8px]"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+                orderCard.innerHTML = `
+                    <div class="px-4 py-3 flex items-center justify-between cursor-pointer border-b border-slate-800/60" onclick="toggleOrderAccordion('${orderId}')">
+                        <div class="min-w-0 flex-1 pr-3">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="text-xs font-bold text-slate-200">Pedido #${orderId}</span>
+                                <span class="text-[9px] px-1.5 py-0.2 bg-brand-500/20 text-brand-300 border border-brand-500/10 rounded font-bold uppercase tracking-wide">${cropName}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 truncate font-medium"><i class="fa-regular fa-user text-[9px] mr-1"></i>${clientName}</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="text-[10px] bg-slate-900 text-slate-400 font-semibold px-2 py-0.5 rounded-full border border-slate-800">${samples.length}</span>
+                            <i id="arrow-${orderId}" class="fa-solid fa-chevron-down text-slate-500 text-[9px] transition-transform duration-200"></i>
+                        </div>
+                    </div>
+                    <div id="body-${orderId}" class="hidden p-2 space-y-1 bg-slate-950/40 border-t border-slate-800/20">
+                        <div class="flex items-center justify-between px-3 py-1 mb-1 border-b border-slate-900 pb-1.5">
+                            <label class="flex items-center gap-1.5 cursor-pointer text-[10px] font-bold text-slate-400 hover:text-slate-300">
+                                <input type="checkbox" class="rounded border-slate-700 bg-slate-900 text-brand-500 focus:ring-brand-500 w-3 h-3" onchange="toggleSelectAllInOrder('${orderId}', this.checked)">
+                                Selecionar Todos
+                            </label>
+                        </div>
+                        <div class="space-y-0.5">
+                            ${samplesHTML}
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(orderCard);
+            });
+        }
+
+        // Filter Sidebar List
+        function filterOrders() {
+            const query = document.getElementById('search-input').value.toUpperCase().trim();
+            const cards = document.querySelectorAll('.order-item-card');
+            cards.forEach(card => {
+                const orderId = card.getAttribute('data-order-id').toUpperCase();
+                const client = card.getAttribute('data-client').toUpperCase();
+                const crop = card.getAttribute('data-crop').toUpperCase();
+                if (!query || orderId.includes(query) || client.includes(query) || crop.includes(query)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Accordion toggle
+        function toggleOrderAccordion(orderId) {
+            const body = document.getElementById(`body-${orderId}`);
+            const arrow = document.getElementById(`arrow-${orderId}`);
+            if (body.classList.contains('hidden')) {
+                body.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+                appData.activeOrderId = orderId;
+            } else {
+                body.classList.add('hidden');
+                arrow.classList.remove('rotate-180');
+            }
+        }
+
+        // Handle checkboxes click
+        function handleSampleCheckboxClick(checkbox) {
+            const laborId = checkbox.getAttribute('data-labor-id');
+            appData.selectedSamples[laborId] = checkbox.checked;
+            updateActionBar();
+        }
+
+        // Select all in order
+        function toggleSelectAllInOrder(orderId, isChecked) {
+            const orderCard = document.querySelector(`.order-item-card[data-order-id="${orderId}"]`);
+            const checkboxes = orderCard.querySelectorAll('.sample-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = isChecked;
+                const laborId = cb.getAttribute('data-labor-id');
+                appData.selectedSamples[laborId] = isChecked;
+            });
+            updateActionBar();
+        }
+
+        // Action bar update
+        function updateActionBar() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            const actionBar = document.getElementById('action-bar');
+            const summaryText = document.getElementById('selected-summary-text');
+            if (selectedIds.length > 0) {
+                actionBar.classList.remove('hidden');
+                summaryText.innerHTML = `
+                    <i class="fa-solid fa-circle-check text-brand-400 mr-1.5"></i>
+                    <strong class="text-white">${selectedIds.length}</strong> ${selectedIds.length === 1 ? 'laudo selecionado' : 'laudos selecionados'} para imprimir/gerar PDF
+                `;
+            } else {
+                actionBar.classList.add('hidden');
+            }
+        }
+
+        // Set Active Preview Sample
+        function setActiveSample(laborId) {
+            appData.activeSampleId = laborId;
+            const sample = appData.samples[laborId];
+            if (!sample) return;
+            document.getElementById('previewing-sample-name').textContent = `Laudo #${sample.laborId} (${sample.talhao} - ${sample.cultura})`;
+            const reportHTML = renderReportHTML(sample);
+            document.getElementById('single-report-preview').innerHTML = reportHTML;
+            document.getElementById('preview-empty-state').classList.add('hidden');
+            document.getElementById('report-preview-wrapper').classList.remove('hidden');
+        }
+
+        // Update settings dynamically from inputs
+        function updateReportSettings() {
+            appData.signature.name = document.getElementById('config-name').value;
+            appData.signature.title = document.getElementById('config-title').value;
+            appData.signature.crea = document.getElementById('config-crea').value;
+            
+            const curY = document.getElementById('config-year-current');
+            const prevY = document.getElementById('config-year-previous');
+            if (curY) appData.years.current = curY.value.trim() || 'Atual';
+            if (prevY) appData.years.previous = prevY.value.trim() || 'Anterior';
+
+            if (appData.activeSampleId) {
+                setActiveSample(appData.activeSampleId);
+            }
+        }
+
+        // Dynamic dual caret calculation for Soil Sufficiency Bar (Current vs Previous year)
+        function getNutrientPercentageHTML(valueCurr, valuePrev, min, max, yearCurr = 'Atual', yearPrev = 'Anterior') {
+            const pCurr = calculateNutrientPercent(valueCurr, min, max);
+            const pPrev = calculateNutrientPercent(valuePrev, min, max);
+
+            if (pCurr === null && pPrev === null) {
+                return `
+                    <div class="h-2 w-full bg-gray-100 rounded-full flex items-center justify-center text-[7px] text-gray-400 font-bold uppercase tracking-wider">
+                        Sem Referência
+                    </div>
+                `;
+            }
+
+            const formattedCurr = parseVal(valueCurr) === 'NS' ? 'NS' : (valueCurr !== null && valueCurr !== undefined ? parseFloat(valueCurr).toFixed(2) : '-');
+            const formattedPrev = parseVal(valuePrev) === 'NS' ? 'NS' : (valuePrev !== null && valuePrev !== undefined ? parseFloat(valuePrev).toFixed(2) : '-');
+
+            let markerCurrHTML = '';
+            if (pCurr !== null) {
+                markerCurrHTML = `
+                    <i class="fas fa-caret-down absolute top-[-6px] text-gray-900 text-xs hover:scale-125 transition-transform" 
+                       style="left: ${pCurr}%; transform: translateX(-50%); z-index: 10;" 
+                       title="${yearCurr}: ${formattedCurr}"></i>
+                `;
+            }
+
+            let markerPrevHTML = '';
+            if (pPrev !== null) {
+                markerPrevHTML = `
+                    <i class="fas fa-caret-up absolute bottom-[-6px] text-blue-600 text-xs hover:scale-125 transition-transform" 
+                       style="left: ${pPrev}%; transform: translateX(-50%); z-index: 9;" 
+                       title="${yearPrev}: ${formattedPrev}"></i>
+                `;
+            }
+
+            return `
+                <div class="flex items-center gap-1 w-full relative pt-2 pb-2 h-4 my-auto">
+                    <div class="h-1.5 w-1/3 bar-red rounded-full" title="Baixo"></div>
+                    <div class="h-1.5 w-1/3 bar-green rounded-full" title="Médio"></div>
+                    <div class="h-1.5 w-1/3 bar-orange rounded-full" title="Alto"></div>
+                    ${markerCurrHTML}
+                    ${markerPrevHTML}
+                </div>
+            `;
+        }
+
+        function calculateNutrientPercent(value, min, max) {
+            const T = parseFloat(value);
+            if (isNaN(T)) return null;
+            if (min === null || min === undefined || isNaN(min) || max === null || max === undefined || isNaN(max)) {
+                return null;
+            }
+            const maxAlto = max * 1.50015;
+            const V = Math.min(T, maxAlto);
+            let P = 0;
+            if (V <= min) {
+                P = min > 0 ? (V / min) * 33.33 : 0;
+            } else if (V <= max) {
+                P = 33.33 + ((V - min) / (max - min)) * 33.33;
+            } else {
+                P = 66.66 + ((V - max) / (maxAlto - max)) * 33.33;
+            }
+            return Math.max(0, Math.min(99.5, P));
+        }
+
+        // SVG Dynamic Ternary Chart (supports current + historical overlay)
+        function generateTernaryChartSVG(ca, mg, k, caPrev, mgPrev, kPrev) {
+            const valCa = parseFloat(ca) || 0;
+            const valMg = parseFloat(mg) || 0;
+            const valK = parseFloat(k) || 0;
+            const cx = 50;
+            const cy = 52;
+            const maxR = 36;
+            const cos30 = 0.866;
+            const sin30 = 0.5;
+
+            const outCa = { x: cx, y: cy - maxR };
+            const outMg = { x: cx + maxR * cos30, y: cy + maxR * sin30 };
+            const outK = { x: cx - maxR * cos30, y: cy + maxR * sin30 };
+
+            const rCa = Math.min(1.0, valCa / 80) * maxR;
+            const rMg = Math.min(1.0, valMg / 40) * maxR;
+            const rK = Math.min(1.0, valK / 10) * maxR;
+            const ptCa = { x: cx, y: cy - rCa };
+            const ptMg = { x: cx + rMg * cos30, y: cy + rMg * sin30 };
+            const ptK = { x: cx - rK * cos30, y: cy + rK * sin30 };
+
+            let histSVG = '';
+            const hasHist = (caPrev !== undefined && caPrev !== null && !isNaN(parseFloat(caPrev))) ||
+                            (mgPrev !== undefined && mgPrev !== null && !isNaN(parseFloat(mgPrev))) ||
+                            (kPrev !== undefined && kPrev !== null && !isNaN(parseFloat(kPrev)));
+
+            if (hasHist) {
+                const valCaP = parseFloat(caPrev) || 0;
+                const valMgP = parseFloat(mgPrev) || 0;
+                const valKP = parseFloat(kPrev) || 0;
+                const rCaP = Math.min(1.0, valCaP / 80) * maxR;
+                const rMgP = Math.min(1.0, valMgP / 40) * maxR;
+                const rKP = Math.min(1.0, valKP / 10) * maxR;
+                const ptCaP = { x: cx, y: cy - rCaP };
+                const ptMgP = { x: cx + rMgP * cos30, y: cy + rMgP * sin30 };
+                const ptKP = { x: cx - rKP * cos30, y: cy + rKP * sin30 };
+                histSVG = `
+                <polygon points="${ptCaP.x.toFixed(1)},${ptCaP.y.toFixed(1)} ${ptMgP.x.toFixed(1)},${ptMgP.y.toFixed(1)} ${ptKP.x.toFixed(1)},${ptKP.y.toFixed(1)}" fill="rgba(37, 99, 235, 0.18)" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2.5,1.5" stroke-linejoin="round" />
+                <circle cx="${ptCaP.x.toFixed(1)}" cy="${ptCaP.y.toFixed(1)}" r="1.8" fill="#2563eb" />
+                <circle cx="${ptMgP.x.toFixed(1)}" cy="${ptMgP.y.toFixed(1)}" r="1.8" fill="#2563eb" />
+                <circle cx="${ptKP.x.toFixed(1)}" cy="${ptKP.y.toFixed(1)}" r="1.8" fill="#2563eb" />
+                `;
+            }
+
+            return `
+            <svg viewBox="0 0 100 100" class="w-24 h-24 mx-auto">
+                <polygon points="${outCa.x},${outCa.y} ${outMg.x},${outMg.y} ${outK.x},${outK.y}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+                <line x1="${cx}" y1="${cy}" x2="${outCa.x}" y2="${outCa.y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2" />
+                <line x1="${cx}" y1="${cy}" x2="${outMg.x}" y2="${outMg.y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2" />
+                <line x1="${cx}" y1="${cy}" x2="${outK.x}" y2="${outK.y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2,2" />
+                ${histSVG}
+                <polygon points="${ptCa.x.toFixed(1)},${ptCa.y.toFixed(1)} ${ptMg.x.toFixed(1)},${ptMg.y.toFixed(1)} ${ptK.x.toFixed(1)},${ptK.y.toFixed(1)}" fill="rgba(0, 135, 68, 0.22)" stroke="#008744" stroke-width="1.5" stroke-linejoin="round" />
+                <circle cx="${ptCa.x.toFixed(1)}" cy="${ptCa.y.toFixed(1)}" r="2" fill="#008744" />
+                <circle cx="${ptMg.x.toFixed(1)}" cy="${ptMg.y.toFixed(1)}" r="2" fill="#008744" />
+                <circle cx="${ptK.x.toFixed(1)}" cy="${ptK.y.toFixed(1)}" r="2" fill="#008744" />
+                <text x="${outCa.x}" y="${outCa.y - 4}" font-family="'Inter', sans-serif" font-weight="800" font-size="8" text-anchor="middle" fill="#0a4225">Ca%</text>
+                <text x="${outMg.x + 6}" y="${outMg.y + 2}" font-family="'Inter', sans-serif" font-weight="800" font-size="8" text-anchor="start" fill="#0a4225">Mg%</text>
+                <text x="${outK.x - 6}" y="${outK.y + 2}" font-family="'Inter', sans-serif" font-weight="800" font-size="8" text-anchor="end" fill="#0a4225">K%</text>
+            </svg>
+            `;
+        }
+
+        // Render HTML for A4 report sheet
+        function renderReportHTML(sample) {
+            const cropUpper = sample.cultura.toUpperCase();
+            const cropRefs = appData.references[cropUpper] || appData.references['PADRÃO'] || {};
+            const histTeores = getHistoricalTeores(sample) || {};
+            const hasAnyHistory = Object.keys(appData.historicalSamples || {}).length > 0;
+            const yearCurr = (appData.years && appData.years.current) ? appData.years.current : 'Atual';
+            const yearPrev = (appData.years && appData.years.previous) ? appData.years.previous : 'Anterior';
+
+            const getReferenceRange = (nutId) => {
+                const ref = cropRefs[nutId];
+                if (!ref || ref.min === null || ref.max === null || isNaN(ref.min) || isNaN(ref.max)) {
+                    return '***';
+                }
+                if (nutId === 'K' && ref.max <= 2.0) {
+                    const minMg = ref.min * 391;
+                    const maxMg = ref.max * 391;
+                    return `${minMg.toFixed(2)}-${maxMg.toFixed(2)}`;
+                }
+                return `${ref.min.toFixed(2)}-${ref.max.toFixed(2)}`;
+            };
+
+            const getFormatVal = (key, decimals = 2) => {
+                const val = sample.teores[key];
+                if (val === null || val === undefined || val === '' || val === 'NS') return 'NS';
+                const f = parseFloat(val);
+                return isNaN(f) ? val.toString() : f.toFixed(decimals);
+            };
+
+            const getFormatValFrom = (teoresObj, key, decimals = 2) => {
+                if (!teoresObj) return '-';
+                const val = teoresObj[key];
+                if (val === null || val === undefined || val === '' || val === 'NS') return '-';
+                const f = parseFloat(val);
+                return isNaN(f) ? val.toString() : f.toFixed(decimals);
+            };
+
+            const tableHeaderHTML = hasAnyHistory
+                ? `<tr class="bg-gray-100 text-gray-600 text-[7.5px] uppercase tracking-wider font-extrabold">
+                        <th class="py-1 px-1.5 text-left w-24">Elemento</th>
+                        <th class="py-1 w-9 text-blue-700 font-extrabold" title="Teor no ano anterior">${yearPrev}</th>
+                        <th class="py-1 w-9 text-gray-900 font-extrabold" title="Teor no ano atual">${yearCurr}</th>
+                        <th class="py-1">Nível de Suficiência</th>
+                        <th class="py-1 w-14">Ref.*</th>
+                   </tr>`
+                : `<tr class="bg-gray-100 text-gray-600 text-[7.5px] uppercase tracking-wider font-extrabold">
+                        <th class="py-1 px-1 text-left w-28">Elemento</th>
+                        <th class="py-1 w-11">Teor</th>
+                        <th class="py-1">Nível de Suficiência</th>
+                        <th class="py-1 w-16">Ref.*</th>
+                   </tr>`;
+
+            // Build sufficiency rows for Bases Trocáveis
+            let basesRows = '';
+            [['ca', 'Cálcio (Ca²⁺)', 'cmol<sub>c</sub>/dm³', 'Ca'], 
+             ['mg', 'Magnésio (Mg²⁺)', 'cmol<sub>c</sub>/dm³', 'Mg'], 
+             ['k', 'Potássio (K⁺)', 'mg/dm³', 'K'], 
+             ['na', 'Sódio (Na⁺)', 'cmol<sub>c</sub>/dm³', 'Na']].forEach(([key, name, unit, refKey]) => {
+                const valCurr = sample.teores[key];
+                const valPrev = histTeores[key];
+                let ref = cropRefs[refKey] || { min: null, max: null };
+                let refMin = ref.min;
+                let refMax = ref.max;
+                if (key === 'k' && refMax !== null && refMax <= 2.0) {
+                    refMin = refMin !== null ? refMin * 391 : null;
+                    refMax = refMax !== null ? refMax * 391 : null;
+                }
+                const graphHTML = getNutrientPercentageHTML(valCurr, valPrev, refMin, refMax, yearCurr, yearPrev);
+                const rangeStr = getReferenceRange(refKey);
+                const showValCurr = getFormatVal(key, 2);
+                const showValPrev = getFormatValFrom(histTeores, key, 2);
+
+                const colsHTML = hasAnyHistory
+                    ? `<td class="font-bold text-blue-700 text-[8.5px] whitespace-nowrap py-1 px-0.5 bg-blue-50/40 w-9 text-center" title="${yearPrev}">${showValPrev}</td>
+                       <td class="font-black text-gray-900 text-[8.5px] whitespace-nowrap py-1 px-0.5 w-9 text-center" title="${yearCurr}">${showValCurr}</td>`
+                    : `<td class="font-bold text-gray-800 text-[10.5px] whitespace-nowrap py-1 px-0.5 w-11 text-center">${showValCurr}</td>`;
+
+                basesRows += `
+                    <tr>
+                        <td class="py-1 text-left ${hasAnyHistory ? 'px-1.5 text-[8.5px]' : 'px-2 text-[9px]'} leading-tight text-gray-700 font-semibold">${name} <span class="text-[7px] text-gray-400 font-normal">(${unit})</span></td>
+                        ${colsHTML}
+                        <td class="${hasAnyHistory ? 'px-1.5' : 'px-2'} py-1">${graphHTML}</td>
+                        <td class="font-medium text-gray-500 ${hasAnyHistory ? 'text-[6.5px] w-14' : 'text-[7px] w-16'} whitespace-nowrap px-0.5 py-1 text-center">${rangeStr}</td>
+                    </tr>
+                `;
+            });
+
+            // Build sufficiency rows for Elementos Aniônicos
+            let anionRows = '';
+            [['n', 'Nitrogênio (N)', 'g/dm³', 'N'],
+             ['p_mehlich', 'Fósforo (P-Mehlich)', 'mg/dm³', 'P_Mehlich'],
+             ['s_so4', 'Enxofre (S-SO₄²⁻)', 'mg/dm³', 'S_SO4'],
+             ['p_resina', 'Fósforo (Resina)', 'mg/dm³', 'P_Resina'],
+             ['p_remanescente', 'Fósforo (Remanescente)', 'mg/dm³', 'P_Remanescente'],
+             ['si', 'Silício (Si)', 'mg/dm³', 'Si']].forEach(([key, name, unit, refKey]) => {
+                const valCurr = sample.teores[key];
+                const valPrev = histTeores[key];
+                const ref = cropRefs[refKey] || { min: null, max: null };
+                const graphHTML = getNutrientPercentageHTML(valCurr, valPrev, ref.min, ref.max, yearCurr, yearPrev);
+                const rangeStr = getReferenceRange(refKey);
+                const showValCurr = getFormatVal(key, 2);
+                const showValPrev = getFormatValFrom(histTeores, key, 2);
+
+                const colsHTML = hasAnyHistory
+                    ? `<td class="font-bold text-blue-700 text-[8.5px] whitespace-nowrap py-1 px-0.5 bg-blue-50/40 w-9 text-center" title="${yearPrev}">${showValPrev}</td>
+                       <td class="font-black text-gray-900 text-[8.5px] whitespace-nowrap py-1 px-0.5 w-9 text-center" title="${yearCurr}">${showValCurr}</td>`
+                    : `<td class="font-bold text-gray-800 text-[10.5px] whitespace-nowrap py-1 px-0.5 w-11 text-center">${showValCurr}</td>`;
+
+                anionRows += `
+                    <tr>
+                        <td class="py-1 text-left ${hasAnyHistory ? 'px-1.5 text-[8.5px]' : 'px-2 text-[9px]'} leading-tight text-gray-700 font-semibold">${name}</td>
+                        ${colsHTML}
+                        <td class="${hasAnyHistory ? 'px-1.5' : 'px-2'} py-1">${graphHTML}</td>
+                        <td class="font-medium text-gray-500 ${hasAnyHistory ? 'text-[6.5px] w-14' : 'text-[7px] w-16'} whitespace-nowrap px-0.5 py-1 text-center">${rangeStr}</td>
+                    </tr>
+                `;
+            });
+
+            // Build sufficiency rows for Micronutrientes
+            let microRows = '';
+            [['boro', 'Boro (B)', 'mg/dm³', 'B'],
+             ['cobre', 'Cobre (Cu)', 'mg/dm³', 'Cu'],
+             ['ferro', 'Ferro (Fe)', 'mg/dm³', 'Fe'],
+             ['manganese', 'Manganês (Mn)', 'mg/dm³', 'Mn'],
+             ['zinco', 'Zinco (Zn)', 'mg/dm³', 'Zn']].forEach(([key, name, unit, refKey]) => {
+                const valCurr = sample.teores[key];
+                const valPrev = histTeores[key];
+                const ref = cropRefs[refKey] || { min: null, max: null };
+                const graphHTML = getNutrientPercentageHTML(valCurr, valPrev, ref.min, ref.max, yearCurr, yearPrev);
+                const rangeStr = getReferenceRange(refKey);
+                const showValCurr = getFormatVal(key, 2);
+                const showValPrev = getFormatValFrom(histTeores, key, 2);
+
+                const colsHTML = hasAnyHistory
+                    ? `<td class="font-bold text-blue-700 text-[8.5px] whitespace-nowrap py-1 px-0.5 bg-blue-50/40 w-9 text-center" title="${yearPrev}">${showValPrev}</td>
+                       <td class="font-black text-gray-900 text-[8.5px] whitespace-nowrap py-1 px-0.5 w-9 text-center" title="${yearCurr}">${showValCurr}</td>`
+                    : `<td class="font-bold text-gray-800 text-[10.5px] whitespace-nowrap py-1 px-0.5 w-11 text-center">${showValCurr}</td>`;
+
+                microRows += `
+                    <tr>
+                        <td class="py-1 text-left ${hasAnyHistory ? 'px-1.5 text-[8.5px]' : 'px-2 text-[9px]'} leading-tight text-gray-700 font-semibold">${name}</td>
+                        ${colsHTML}
+                        <td class="${hasAnyHistory ? 'px-1.5' : 'px-2'} py-1">${graphHTML}</td>
+                        <td class="font-medium text-gray-500 ${hasAnyHistory ? 'text-[6.5px] w-14' : 'text-[7px] w-16'} whitespace-nowrap px-0.5 py-1 text-center">${rangeStr}</td>
+                    </tr>
+                `;
+            });
+
+            const fmtPct = (val) => (val === '-' || val === 'NS' || val === '' || val === null || val === undefined ? '-' : `${val}%`);
+
+            let acidezTableHTML = '';
+            if (hasAnyHistory) {
+                acidezTableHTML = `
+                <table class="w-full text-[9px] table-border bg-white text-left font-medium">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-600 text-[7px] uppercase tracking-wider font-extrabold">
+                            <th class="py-0.5 px-1.5 text-left">Parâmetro</th>
+                            <th class="py-0.5 px-1 text-center text-blue-700 w-8" title="${yearPrev}">${yearPrev}</th>
+                            <th class="py-0.5 px-1 text-center text-gray-900 w-8" title="${yearCurr}">${yearCurr}</th>
+                            <th class="py-0.5 px-1.5 text-left">Parâmetro</th>
+                            <th class="py-0.5 px-1 text-center text-blue-700 w-8" title="${yearPrev}">${yearPrev}</th>
+                            <th class="py-0.5 px-1 text-center text-gray-900 w-8" title="${yearCurr}">${yearCurr}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">pH (CaCl₂)</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'ph_cacl2', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('ph_cacl2', 2)}</td>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">H + Al <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'h_al', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('h_al', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">pH (H₂O)</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'ph_h2o', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('ph_h2o', 2)}</td>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">Al³⁺ (Trocável) <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'al3', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('al3', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">Valor T (CTC pH 7) <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'valor_t', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('valor_t', 2)}</td>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">CTC Efetiva (t) <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'ctc_efetiva', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('ctc_efetiva', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">Soma Bases (SB) <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'sb', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('sb', 2)}</td>
+                            <td class="py-0.5 px-1.5 text-[8.5px] text-gray-600 font-bold bg-gray-50/50">Soma Ca+Mg <span class="text-[6.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[9px]">${getFormatValFrom(histTeores, 'soma_ca_mg', 2)}</td>
+                            <td class="py-0.5 px-1 font-black text-gray-900 text-center text-[9px]">${getFormatVal('soma_ca_mg', 2)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                `;
+            } else {
+                acidezTableHTML = `
+                <table class="w-full text-[10px] table-border bg-white text-left font-medium">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-600 text-[7.5px] uppercase tracking-wider font-extrabold">
+                            <th class="py-1 px-2 text-left">Parâmetro</th>
+                            <th class="py-1 px-2 text-center w-16">Teor</th>
+                            <th class="py-1 px-2 text-left">Parâmetro</th>
+                            <th class="py-1 px-2 text-center w-16">Teor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">pH (CaCl₂)</td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('ph_cacl2', 2)}</td>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">H + Al (Potencial) <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('h_al', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">pH (H₂O)</td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('ph_h2o', 2)}</td>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">Al³⁺ (Trocável) <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('al3', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">Valor T (CTC pH 7,0) <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('valor_t', 2)}</td>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">CTC Efetiva (t) <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('ctc_efetiva', 2)}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">Soma de Bases (SB) <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('sb', 2)}</td>
+                            <td class="py-1 px-2 text-[9px] text-gray-600 font-bold bg-gray-50/50">Soma de Ca+Mg <span class="text-[7.5px] text-gray-400 font-normal">(cmol<sub>c</sub>/dm³)</span></td>
+                            <td class="py-1 px-2 font-bold text-gray-800 w-16 text-center">${getFormatVal('soma_ca_mg', 2)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                `;
+            }
+
+            let saturacaoTableHTML = '';
+            if (hasAnyHistory) {
+                saturacaoTableHTML = `
+                <table class="flex-1 text-[9px] table-border text-left leading-tight">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-600 text-[7px] uppercase tracking-wider font-extrabold">
+                            <th class="py-0.5 px-1.5 text-left">Índice</th>
+                            <th class="py-0.5 px-1 text-center text-blue-700 w-11" title="${yearPrev}">${yearPrev}</th>
+                            <th class="py-0.5 px-1 text-center text-gray-900 w-11" title="${yearCurr}">${yearCurr}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="py-0.5 px-1.5 font-semibold text-gray-600 bg-gray-50/50">Saturação Bases (V%)</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatValFrom(histTeores, 'v_percent', 2))}</td>
+                            <td class="py-0.5 px-1 font-extrabold text-gray-900 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatVal('v_percent', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 font-semibold text-gray-600 bg-gray-50/50">Sat. Alumínio (m%)</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatValFrom(histTeores, 'm_percent', 2))}</td>
+                            <td class="py-0.5 px-1 font-extrabold text-red-600 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatVal('m_percent', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 font-semibold text-gray-600 bg-gray-50/50">Participação Ca%</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatValFrom(histTeores, 'particip_ca', 2))}</td>
+                            <td class="py-0.5 px-1 font-extrabold text-gray-900 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatVal('particip_ca', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 font-semibold text-gray-600 bg-gray-50/50">Participação Mg%</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatValFrom(histTeores, 'particip_mg', 2))}</td>
+                            <td class="py-0.5 px-1 font-extrabold text-gray-900 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatVal('particip_mg', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-1.5 font-semibold text-gray-600 bg-gray-50/50">Participação K%</td>
+                            <td class="py-0.5 px-1 font-bold text-blue-700 bg-blue-50/40 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatValFrom(histTeores, 'particip_k', 2))}</td>
+                            <td class="py-0.5 px-1 font-extrabold text-gray-900 text-center text-[8.5px] whitespace-nowrap">${fmtPct(getFormatVal('particip_k', 2))}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                `;
+            } else {
+                saturacaoTableHTML = `
+                <table class="flex-1 text-[9.5px] table-border text-left">
+                    <tbody>
+                        <tr>
+                            <td class="py-0.5 px-2 font-semibold text-gray-600 bg-gray-50/50">Saturação Bases (V%)</td>
+                            <td class="py-0.5 px-2 font-extrabold text-gray-800 text-right whitespace-nowrap">${fmtPct(getFormatVal('v_percent', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-2 font-semibold text-gray-600 bg-gray-50/50">Sat. Alumínio (m%)</td>
+                            <td class="py-0.5 px-2 font-extrabold text-red-600 text-right whitespace-nowrap">${fmtPct(getFormatVal('m_percent', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-2 font-semibold text-gray-600 bg-gray-50/50">Participação Ca%</td>
+                            <td class="py-0.5 px-2 font-extrabold text-gray-800 text-right whitespace-nowrap">${fmtPct(getFormatVal('particip_ca', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-2 font-semibold text-gray-600 bg-gray-50/50">Participação Mg%</td>
+                            <td class="py-0.5 px-2 font-extrabold text-gray-800 text-right whitespace-nowrap">${fmtPct(getFormatVal('particip_mg', 2))}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-0.5 px-2 font-semibold text-gray-600 bg-gray-50/50">Participação K%</td>
+                            <td class="py-0.5 px-2 font-extrabold text-gray-800 text-right whitespace-nowrap">${fmtPct(getFormatVal('particip_k', 2))}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                `;
+            }
+
+            // Determine MO sufficiency classification
+            let moClass = 'ns';
+            const moVal = parseFloat(sample.teores.mo);
+            if (!isNaN(moVal)) {
+                if (moVal < 1.5) moClass = 'BAIXO';
+                else if (moVal <= 3.0) moClass = 'MÉDIO';
+                else moClass = 'ALTO';
+            }
+            const moBadgeColor = moClass === 'BAIXO' ? 'bg-red-150 text-red-700 border-red-300' :
+                                 moClass === 'MÉDIO' ? 'bg-yellow-150 text-yellow-800 border-yellow-300' :
+                                 moClass === 'ALTO' ? 'bg-green-150 text-green-700 border-green-300' : 'bg-gray-100 text-gray-500';
+
+            const dynamicTernarySVG = generateTernaryChartSVG(sample.teores.particip_ca, sample.teores.particip_mg, sample.teores.particip_k, histTeores ? histTeores.particip_ca : null, histTeores ? histTeores.particip_mg : null, histTeores ? histTeores.particip_k : null);
+
+            // pH CaCl2 gauge math
+            const valPh = parseFloat(sample.teores.ph_cacl2);
+            let phGaugeHTML = '';
+            if (!isNaN(valPh)) {
+                const pct = Math.max(0, Math.min(100, ((valPh - 4.0) / (8.0 - 4.0)) * 100));
+                const x_pos = 5 + 90 * pct / 100;
+                let phClass = 'Moderadamente Ácido';
+                let phColor = 'text-yellow-600';
+                if (valPh < 5.0) { phClass = 'Fortemente Ácido'; phColor = 'text-red-600'; }
+                else if (valPh <= 6.0) { phClass = 'Moderadamente Ácido'; phColor = 'text-amber-500'; }
+                else if (valPh <= 7.0) { phClass = 'Ideal / Neutro'; phColor = 'text-green-600'; }
+                else { phClass = 'Alcalino'; phColor = 'text-blue-600'; }
+                phGaugeHTML = `
+                <div class="flex-1 flex flex-col justify-between h-full">
+                    <div class="text-[7.5px] font-bold text-gray-500 uppercase leading-none text-center">Diagnóstico do <span class="normal-case">pH (CaCl₂)</span></div>
+                    <div class="text-[9.5px] font-black text-center mt-1 leading-none ${phColor}">${valPh.toFixed(2)} - ${phClass}</div>
+                    <svg viewBox="0 0 100 24" class="w-full mt-1.5">
+                        <defs>
+                            <linearGradient id="phGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#ef4444" />
+                                <stop offset="25%" stop-color="#f59e0b" />
+                                <stop offset="50%" stop-color="#22c55e" />
+                                <stop offset="75%" stop-color="#10b981" />
+                                <stop offset="100%" stop-color="#3b82f6" />
+                            </linearGradient>
+                        </defs>
+                        <rect x="5" y="8" width="90" height="4" rx="2" fill="url(#phGradient)" />
+                        <!-- Caret indicator -->
+                        <polygon points="${x_pos},4 ${x_pos-2.5},0 ${x_pos+2.5},0" fill="#1e293b" />
+                        <line x1="${x_pos}" y1="4" x2="${x_pos}" y2="12" stroke="#1e293b" stroke-width="0.75" />
+                        <!-- Labels -->
+                        <text x="5" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#94a3b8" text-anchor="middle">4.0</text>
+                        <text x="27.5" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#94a3b8" text-anchor="middle">5.0</text>
+                        <text x="50" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#94a3b8" text-anchor="middle">6.0</text>
+                        <text x="72.5" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#94a3b8" text-anchor="middle">7.0</text>
+                        <text x="95" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#94a3b8" text-anchor="middle">8.0</text>
+                    </svg>
+                </div>
+                `;
+            } else {
+                phGaugeHTML = `
+                <div class="flex-1 flex flex-col justify-center items-center h-full text-gray-400 text-[8px]">
+                    <span>pH não determinado</span>
+                </div>
+                `;
+            }
+
+            // CTC Composition math (SB vs H+Al)
+            const valT = parseFloat(sample.teores.valor_t);
+            const valSB = parseFloat(sample.teores.sb);
+            const valHal = parseFloat(sample.teores.h_al);
+            let ctcChartHTML = '';
+            if (!isNaN(valT) && valT > 0 && !isNaN(valSB) && !isNaN(valHal)) {
+                const pctSB = (valSB / valT) * 100;
+                const pctHal = (valHal / valT) * 100;
+                ctcChartHTML = `
+                <div class="flex-1 flex flex-col justify-between h-full">
+                    <div class="text-[7.5px] font-bold text-gray-500 uppercase leading-none text-center">Balanço da CTC (Valor T)</div>
+                    <div class="text-[7px] text-gray-400 font-bold text-center mt-1 leading-none">CTC Total: <span class="text-gray-800 font-extrabold">${valT.toFixed(2)} cmol<sub>c</sub>/dm³</span></div>
+                    <svg viewBox="0 0 100 24" class="w-full mt-1">
+                        <g>
+                            <rect x="5" y="4" width="${(90 * pctSB / 100).toFixed(1)}" height="5" rx="1.5" fill="#22c55e" />
+                            <rect x="${(5 + 90 * pctSB / 100).toFixed(1)}" y="4" width="${(90 * pctHal / 100).toFixed(1)}" height="5" rx="1.5" fill="#f87171" />
+                        </g>
+                        <circle cx="10" cy="18" r="1.5" fill="#22c55e" />
+                        <text x="14" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#15803d">SB: ${pctSB.toFixed(0)}%</text>
+                        <circle cx="55" cy="18" r="1.5" fill="#f87171" />
+                        <text x="59" y="20" font-family="Inter" font-size="5" font-weight="700" fill="#b91c1c">H+Al: ${pctHal.toFixed(0)}%</text>
+                    </svg>
+                </div>
+                `;
+            } else {
+                ctcChartHTML = `
+                <div class="flex-1 flex flex-col justify-center items-center h-full text-gray-400 text-[8px]">
+                    <span>Dados de CTC incompletos</span>
+                </div>
+                `;
+            }
+
+            // Textural Triangle SVG calculation
+            const valClay = parseFloat(sample.teores.argila);
+            const valSilt = parseFloat(sample.teores.silte);
+            const valAreia = parseFloat(sample.teores.areia);
+            let textureTriangleSVG = '';
+            if (!isNaN(valClay) && !isNaN(valSilt) && !isNaN(valAreia) && (valClay + valSilt + valAreia > 0)) {
+                const totalTextura = valClay + valSilt + valAreia;
+                const pClay = (valClay / totalTextura) * 100;
+                const pSilt = (valSilt / totalTextura) * 100;
+                const pSand = (valAreia / totalTextura) * 100;
+                const vClay = { x: 50, y: 12 };
+                const vSilt = { x: 86, y: 74 };
+                const vSand = { x: 14, y: 74 };
+                const px = (pClay / 100) * vClay.x + (pSilt / 100) * vSilt.x + (pSand / 100) * vSand.x;
+                const py = (pClay / 100) * vClay.y + (pSilt / 100) * vSilt.y + (pSand / 100) * vSand.y;
+                textureTriangleSVG = `
+                <svg viewBox="0 0 100 100" class="w-[88px] h-[88px]">
+                    <polygon points="50,12 86,74 14,74" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+                    <line x1="26.6" y1="52.3" x2="73.4" y2="52.3" stroke="#e2e8f0" stroke-width="0.75" />
+                    <line x1="39.4" y1="64.7" x2="60.6" y2="64.7" stroke="#e2e8f0" stroke-width="0.75" />
+                    <line x1="39.4" y1="64.7" x2="32.0" y2="74.0" stroke="#e2e8f0" stroke-width="0.75" />
+                    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#ef4444" stroke="#ffffff" stroke-width="0.5" />
+                    <text x="50" y="8" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="middle" fill="#475569">Argila</text>
+                    <text x="88" y="76" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="start" fill="#475569">Silte</text>
+                    <text x="12" y="76" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="end" fill="#475569">Areia</text>
+                </svg>
+                `;
+            } else {
+                textureTriangleSVG = `
+                <svg viewBox="0 0 100 100" class="w-[88px] h-[88px]">
+                    <polygon points="50,12 86,74 14,74" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+                    <text x="50" y="47" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="middle" fill="#94a3b8">Sem</text>
+                    <text x="50" y="53" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="middle" fill="#94a3b8">dados</text>
+                    <text x="50" y="8" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="middle" fill="#475569">Argila</text>
+                    <text x="88" y="76" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="start" fill="#475569">Silte</text>
+                    <text x="12" y="76" font-family="'Inter', sans-serif" font-weight="800" font-size="5" text-anchor="end" fill="#475569">Areia</text>
+                </svg>
+                `;
+            }
+
+            // Texture classification logic
+            const getTextureClass = (clay, silt, sand) => {
+                const c = parseFloat(clay) || 0;
+                const si = parseFloat(silt) || 0;
+                const sa = parseFloat(sand) || 0;
+                const tot = c + si + sa;
+                if (tot <= 0) return '***';
+                const pClay = (c / tot) * 100;
+                const pSand = (sa / tot) * 100;
+                if (pClay < 15 && pSand >= 70) return 'Arenosa';
+                if (pClay > 35 && pClay <= 60) return 'Argilosa';
+                if (pClay > 60) return 'Muito Argilosa';
+                return 'Média';
+            };
+
+            const detectedTexture = sample.teores.textura && sample.teores.textura !== '***' 
+                ? sample.teores.textura 
+                : getTextureClass(sample.teores.argila, sample.teores.silte, sample.teores.areia);
+
+            const legendMarkersHTML = hasAnyHistory
+                ? `<div class="flex items-center gap-1 font-bold text-gray-800"><i class="fas fa-caret-down text-gray-900 text-xs"></i>Atual (${yearCurr})</div>
+                   <div class="flex items-center gap-1 font-bold text-blue-600"><i class="fas fa-caret-up text-blue-600 text-xs"></i>Anterior (${yearPrev})</div>`
+                : `<div class="flex items-center gap-1"><i class="fas fa-caret-down text-xs"></i>Referência*</div>`;
+
+            const municipioDisplay = sample.estado && sample.estado !== '***' && sample.municipio && !sample.municipio.includes(sample.estado)
+                ? `${sample.municipio} - ${sample.estado}`
+                : (sample.municipio || '***');
+
+            return `
+                <div class="a4-container mx-auto relative shadow-sm text-gray-800">
+                    <!-- Header -->
+                    <div class="flex justify-between items-center mb-2.5 relative pt-1.5" style="z-index: 10;">
+                        <div class="flex flex-col items-start leading-none justify-center">
+                            <img src="img/logo.png" alt="Solo & Companhia" style="height: 120px; width: auto; max-width: 400px; object-fit: contain;" class="mb-0.5">
+                            <span class="text-[8.5px] uppercase tracking-widest text-gray-500 font-bold">Análises para Agropecuária</span>
+                        </div>
+                        <div class="bg-brand-800 text-white rounded-lg px-4 py-2 text-right leading-tight shadow-md border border-brand-700">
+                            <div class="text-[11px] font-extrabold uppercase tracking-widest">RELATÓRIO ANALÍTICO DE SOLO</div>
+                            <div class="text-[8px] text-brand-200 font-semibold tracking-wider">Fertilidade e Diagnóstico Químico</div>
+                        </div>
+                    </div>
+                    <!-- Client Metadata Grid -->
+                    <div class="border border-[#d1ebd9] bg-[#f4faf7] rounded-xl p-2.5 mb-2.5 text-[9px] grid grid-cols-3 gap-y-1.5 gap-x-4 relative overflow-hidden">
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">PRODUTOR</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.cliente}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">PROPRIEDADE</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.propriedade}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">MUNICÍPIO</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight" title="${municipioDisplay}">${municipioDisplay}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">TALHÃO</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight" title="${(sample.talhao && sample.talhao !== '***' && sample.talhao !== '-') ? sample.talhao : ('Amostra ' + sample.laborId)}">${(sample.talhao && sample.talhao !== '***' && sample.talhao !== '-') ? sample.talhao : ('Amostra ' + sample.laborId)}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">CULTURA</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.cultura || '***'}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">CÓD. AMOSTRA</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">Lab #${sample.laborId}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">DATA COLETA</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.dtColeta}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">DATA ANÁLISE</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.dtEmissao}</div>
+                        </div>
+                        <div>
+                            <div class="text-brand-700 font-extrabold text-[7.5px] uppercase tracking-wider leading-none mb-0.5">PROFUNDIDADE</div>
+                            <div class="text-gray-800 text-[10px] font-bold truncate leading-tight">${sample.profundidade}</div>
+                        </div>
+                    </div>
+                    <!-- Main Two-Column Content Grid -->
+                    <div class="grid grid-cols-2 gap-3.5 mb-2.5">
+                        <!-- LEFT COLUMN -->
+                        <div class="space-y-2.5">
+                            <!-- Atributos Físico-Químicos Básicos -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8px] font-bold px-2 py-0.5 rounded-t-md uppercase tracking-wider flex items-center justify-between">
+                                    <span>Atributos Físico-Químicos Básicos</span>
+                                </div>
+                                <div class="border border-t-0 border-gray-200 rounded-b-md p-2 bg-white flex items-center justify-around gap-2 h-14">
+                                    <div class="text-center">
+                                        <span class="text-[7.5px] text-gray-500 font-bold block uppercase leading-none">Matéria Orgânica (M.O.)</span>
+                                        <div class="flex items-center justify-center gap-1.5 mt-0.5">
+                                            <span class="text-base font-extrabold text-gray-800 leading-none">${getFormatVal('mo', 2)}%</span>
+                                            <span class="text-[7.5px] px-1 py-0.2 font-extrabold uppercase rounded border ${moBadgeColor}">${moClass}</span>
+                                        </div>
+                                    </div>
+                                    <div class="w-px h-8 bg-gray-200"></div>
+                                    <div class="text-center">
+                                        <span class="text-[7.5px] text-gray-500 font-bold block uppercase leading-none">Carbono Orgânico Total</span>
+                                        <span class="text-base font-extrabold text-gray-800 block mt-0.5 leading-none">${getFormatVal('co', 2)}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Bases Trocáveis -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Bases Trocáveis</div>
+                                <table class="w-full text-[10px] table-border text-center bg-white leading-none">
+                                    <thead>
+                                        ${tableHeaderHTML}
+                                    </thead>
+                                    <tbody>
+                                        ${basesRows}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- Elementos Aniônicos -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">MACRONUTRIENTES</div>
+                                <table class="w-full text-[10px] table-border text-center bg-white leading-none">
+                                    <thead>
+                                        ${tableHeaderHTML}
+                                    </thead>
+                                    <tbody>
+                                        ${anionRows}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- Micronutrientes -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Micronutrientes <span class="normal-case">(mg/dm³)</span></div>
+                                <table class="w-full text-[10px] table-border text-center bg-white leading-none">
+                                    <thead>
+                                        ${tableHeaderHTML}
+                                    </thead>
+                                    <tbody>
+                                        ${microRows}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- RIGHT COLUMN -->
+                        <div class="space-y-2.5">
+                            <!-- Dinâmica de Acidez -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Dinâmica de Acidez <span class="normal-case font-normal text-[7.5px] text-brand-100">(cmol<sub>c</sub>/dm³)</span></div>
+                                ${acidezTableHTML}
+                            </div>
+                            <!-- Balanço de Saturação (Índices) & Ternary Plot -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Balanço de Saturação (Índices)</div>
+                                <div class="border border-t-0 border-gray-200 rounded-b-md p-2 bg-white flex items-center justify-between gap-2 h-[116px]">
+                                    ${saturacaoTableHTML}
+                                    <div class="w-px h-24 bg-gray-200"></div>
+                                    <div class="w-28 flex flex-col items-center justify-center relative">
+                                        ${dynamicTernarySVG}
+                                        ${hasAnyHistory ? `
+                                        <div class="flex items-center justify-center gap-2 mt-0.5 text-[6.5px] font-bold text-gray-500">
+                                            <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-green-600 inline-block"></span>${yearCurr}</span>
+                                            <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-600 inline-block"></span>${yearPrev}</span>
+                                        </div>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Poder Tampão e Níveis Críticos -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Poder Tampão e Níveis Críticos</div>
+                                <div class="border border-t-0 border-gray-200 rounded-b-md p-1.5 bg-white grid grid-cols-3 gap-2 text-center items-stretch h-14">
+                                    <div class="border border-gray-200 rounded flex flex-col justify-center py-0.5">
+                                        <span class="text-[7px] font-bold text-gray-500 uppercase leading-none">Fósforo</span>
+                                        <span class="text-[6.5px] text-gray-400 normal-case leading-none">(mg/dm³)</span>
+                                        <span class="text-xs font-black text-brand-600 mt-0.5 leading-none">${getFormatVal('p_nivel_critico', 2)}</span>
+                                        <span class="text-[6.5px] text-gray-400 font-bold uppercase leading-none mt-0.2">NÍVEL CRÍTICO</span>
+                                    </div>
+                                    <div class="border border-gray-200 rounded flex flex-col justify-center py-0.5">
+                                        <span class="text-[7px] font-bold text-gray-500 uppercase leading-none">Enxofre</span>
+                                        <span class="text-[6.5px] text-gray-400 normal-case leading-none">(mg/dm³)</span>
+                                        <span class="text-xs font-black text-brand-600 mt-0.5 leading-none">${getFormatVal('s_nivel_critico', 2)}</span>
+                                        <span class="text-[6.5px] text-gray-400 font-bold uppercase leading-none mt-0.2">NÍVEL CRÍTICO</span>
+                                    </div>
+                                    <div class="border border-gray-200 rounded flex flex-col justify-center py-0.5">
+                                        <span class="text-[7px] font-bold text-gray-500 uppercase leading-none">Zinco</span>
+                                        <span class="text-[6.5px] text-gray-400 normal-case leading-none">(mg/dm³)</span>
+                                        <span class="text-xs font-black text-brand-600 mt-0.5 leading-none">${getFormatVal('zn_nivel_critico', 2)}</span>
+                                        <span class="text-[6.5px] text-gray-400 font-bold uppercase leading-none mt-0.2">NÍVEL CRÍTICO</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Granulometria do Solo -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Granulometria do Solo</div>
+                                <div class="border border-t-0 border-gray-200 rounded-b-md p-2.5 bg-white flex items-center justify-between gap-3 min-h-[105px]">
+                                    <table class="flex-1 text-[9.5px] table-border text-center text-gray-800">
+                                        <thead>
+                                            <tr class="bg-gray-100 text-gray-600 text-[7.5px] uppercase tracking-wider font-bold">
+                                                <th class="py-1 text-left px-2">Fração Granulométrica</th>
+                                                <th class="py-1 w-14">Teor (%)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td class="py-1 px-2 text-left text-gray-700 font-semibold">Argila</td>
+                                                <td class="py-1 font-bold text-gray-800">${(getFormatVal('argila', 1) === 'NS' || getFormatVal('argila', 1) === '-') ? getFormatVal('argila', 1) : getFormatVal('argila', 1) + '%'}</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="py-1 px-2 text-left text-gray-700 font-semibold">Silte</td>
+                                                <td class="py-1 font-bold text-gray-800">${(getFormatVal('silte', 1) === 'NS' || getFormatVal('silte', 1) === '-') ? getFormatVal('silte', 1) : getFormatVal('silte', 1) + '%'}</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="py-1 px-2 text-left text-gray-700 font-semibold">Areia</td>
+                                                <td class="py-1 font-bold text-gray-800">${(getFormatVal('areia', 1) === 'NS' || getFormatVal('areia', 1) === '-') ? getFormatVal('areia', 1) : getFormatVal('areia', 1) + '%'}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <div class="w-px h-20 bg-gray-200"></div>
+                                    <!-- Dynamic Texture Triangle SVG -->
+                                    <div class="flex items-center justify-center">
+                                        ${textureTriangleSVG}
+                                    </div>
+                                    <div class="w-px h-20 bg-gray-200"></div>
+                                    <div class="w-24 text-center flex flex-col justify-center">
+                                        <span class="text-[7.5px] text-gray-500 font-extrabold uppercase leading-tight">TEXTURA PREDOMINANTE</span>
+                                        <span class="text-sm font-black text-brand-600 tracking-wide uppercase mt-1 leading-tight">${detectedTexture}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Diagnóstico Gráfico de pH e CTC -->
+                            <div>
+                                <div class="bg-brand-600 text-white text-[8.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">Diagnóstico Gráfico <span class="normal-case">(pH e CTC)</span></div>
+                                <div class="border border-t-0 border-gray-200 rounded-b-md p-2 bg-white flex items-center justify-between gap-4 h-[64px]">
+                                    ${phGaugeHTML}
+                                    <div class="w-px h-12 bg-gray-200"></div>
+                                    ${ctcChartHTML}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Legend & Note -->
+                    <div class="flex items-center justify-between text-[7px] text-gray-500 mb-1.5 px-1 pb-1 border-b border-gray-200 leading-none">
+                        <div class="flex items-center gap-3">
+                            ${legendMarkersHTML}
+                            <div class="flex items-center gap-1"><div class="w-3.5 h-1.5 bar-red rounded-full"></div>Baixo</div>
+                            <div class="flex items-center gap-1"><div class="w-3.5 h-1.5 bar-green rounded-full"></div>Médio</div>
+                            <div class="flex items-center gap-1"><div class="w-3.5 h-1.5 bar-orange rounded-full"></div>Alto</div>
+                        </div>
+                        <div class="text-right text-[6.5px] text-gray-400">ns = não solicitado / não determinado. *** Sem referência cadastrada.</div>
+                    </div>
+                    <!-- Parecer Preliminar -->
+                    <div class="mb-2 leading-tight">
+                        <div class="text-[9.5px] font-extrabold text-brand-700 mb-0.5">Parecer Preliminar:</div>
+                        <div class="border border-brand-500 bg-brand-50/10 rounded-lg p-2.5 text-[9px] text-brand-800 text-justify leading-relaxed">
+                            ${sample.parecer || (sample.teores && sample.teores.parecer) || 'Nenhum parecer preliminar emitido para esta amostra.'}
+                        </div>
+                    </div>
+                    <!-- Technical Signature & Verification Footer -->
+                    <div class="border border-gray-300 rounded p-2 flex gap-3 items-center bg-gray-50 leading-relaxed text-justify mt-2">
+                        <div class="bg-brand-500 text-white rounded-full w-5 h-5 flex-shrink-0 flex items-center justify-center font-bold text-xs shadow-xs">i</div>
+                        <p class="text-[7.5px] text-gray-400 flex-1 leading-normal">
+                            <span class="font-bold text-brand-700">Observações:</span> O Laboratório Solo & Companhia não é responsável pela coleta de amostras em campo, não nos responsabilizamos por erros decorrentes de amostragem realizada por terceiros. Todos os resultados analíticos reportados referem-se estritamente à amostra recebida no laboratório. Este laudo oficial só tem validade legal se reproduzido em sua integridade original. Amostras ficam arquivadas para eventual contra-análise por até 30 dias após a emissão.
+                        </p>
+                        <!-- Signature -->
+                        <div class="flex flex-col items-center justify-center leading-none border-l border-gray-300 pl-3">
+                            <img src="img/assinatura.png" alt="Assinatura" style="height: 20px; width: auto; max-width: 90px;" class="mb-0.5">
+                            <span class="text-[8.5px] font-black text-gray-800">${appData.signature.name}</span>
+                            <span class="text-[7px] text-gray-400 mt-0.2">${appData.signature.title}</span>
+                            <span class="text-[7px] text-gray-400">${appData.signature.crea}</span>
+                        </div>
+                        <!-- QR Code -->
+                        <div class="flex-shrink-0 bg-white p-0.5 border border-gray-300 rounded shadow-xs" style="width: 50px; height: 50px;">
+                            <img src="img/qrcode.png" alt="QR Code" class="w-full h-full object-contain">
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Print active previewed sample
+        function printSingleActiveSample() {
+            if (!appData.activeSampleId) return;
+            const sample = appData.samples[appData.activeSampleId];
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = renderReportHTML(sample);
+            window.print();
+        }
+
+        // Print batch/merged reports
+        function printSelected() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            if (selectedIds.length === 0) {
+                alert('Selecione pelo menos um laudo para impressão!');
+                return;
+            }
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = '';
+            selectedIds.forEach(laborId => {
+                const sample = appData.samples[laborId];
+                if (sample) {
+                    printArea.innerHTML += renderReportHTML(sample);
+                }
+            });
+            window.print();
+        }
+
+        // Direct PDF download using html2pdf.js
+        function downloadSelectedPDF() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            if (selectedIds.length === 0) {
+                alert('Selecione pelo menos um laudo para gerar o PDF!');
+                return;
+            }
+            const element = document.createElement('div');
+            element.className = 'bg-white text-black';
+            selectedIds.forEach(laborId => {
+                const sample = appData.samples[laborId];
+                if (sample) {
+                    element.innerHTML += renderReportHTML(sample);
+                }
+            });
+            element.style.position = 'absolute';
+            element.style.left = '-9999px';
+            element.style.top = '0';
+            element.style.width = '210mm';
+            document.body.appendChild(element);
+            const opt = {
+                margin:       0,
+                filename:     `laudos_solo_pedido_${appData.activeOrderId || 'selecao'}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.removeChild(element);
+            }).catch(err => {
+                console.error("Erro na geração de PDF consolidado: ", err);
+                alert("Erro ao gerar PDF: " + err.message);
+                document.body.removeChild(element);
+            });
+        }
+
+        // Direct download for a single active sample
+        function downloadSingleActiveSamplePDF() {
+            if (!appData.activeSampleId) return;
+            const sample = appData.samples[appData.activeSampleId];
+            const element = document.createElement('div');
+            element.className = 'bg-white text-black';
+            element.innerHTML = renderReportHTML(sample);
+            element.style.position = 'absolute';
+            element.style.left = '-9999px';
+            element.style.top = '0';
+            element.style.width = '210mm';
+            document.body.appendChild(element);
+            const opt = {
+                margin:       0,
+                filename:     `laudo_solo_${sample.laborId}_${(sample.talhao || 'amostra').toString().replace(/[\/\\?%*:|"<>\s]/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.removeChild(element);
+            }).catch(err => {
+                console.error("Erro na geração de PDF individual: ", err);
+                alert("Erro ao gerar PDF: " + err.message);
+                document.body.removeChild(element);
+            });
+        }
+
+        // Load Google Sheets Web App URL or Spreadsheet URL from localStorage on startup
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = localStorage.getItem('google_sheets_web_app_url_solo');
+            if (savedUrl) {
+                document.getElementById('script-url-input').value = savedUrl;
+            }
+        });
+
+        // Function to fetch and process data from Google Planilhas or Web App
+        function syncWithGoogleSheets() {
+            const urlInput = document.getElementById('script-url-input');
+            const url = urlInput.value.trim();
+            if (!url) {
+                alert('Por favor, insira o link da Planilha Google ou a URL do Web App!');
+                return;
+            }
+            localStorage.setItem('google_sheets_web_app_url_solo', url);
+            const syncIcon = document.getElementById('sync-icon');
+            syncIcon.className = 'fa-solid fa-sync animate-spin';
+            dropZone.innerHTML = `
+                <div class="text-brand-400 animate-spin mb-3">
+                    <i class="fa-solid fa-spinner text-3xl"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300">Conectando ao Google Sheets...</span>
+                <span class="text-[10px] text-slate-500">Isso pode levar alguns segundos</span>
+            `;
+            const sheetIdMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+            if (sheetIdMatch) {
+                const spreadsheetId = sheetIdMatch[1];
+                Promise.all([
+                    loadSheetViaJSONP(spreadsheetId, 'REFER.'),
+                    loadSheetViaJSONP(spreadsheetId, 'DADOS DO PEDIDO'),
+                    loadSheetViaJSONP(spreadsheetId, 'VAL. TEORES'),
+                    loadSheetViaJSONP(spreadsheetId, 'HISTORICO').catch(() => [])
+                ])
+                .then(([rowsRefer, rowsDados, rowsTeores, rowsHist]) => {
+                    processSpreadsheetData(rowsRefer, rowsDados, rowsTeores, "Sincronizado via Link Direto", rowsHist);
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert('Erro ao sincronizar via link direto: ' + err.message + '\n\nCertifique-se de que a planilha está compartilhada com permissão de leitura ("Qualquer pessoa com o link").');
+                    resetUploadZone();
+                })
+                .finally(() => {
+                    syncIcon.className = 'fa-solid fa-sync';
+                });
+            } else {
+                fetch(url)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Sem resposta da API (código ' + response.status + ')');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (!data.success) {
+                            throw new Error(data.message || 'Erro reportado pelo script.');
+                        }
+                        processSpreadsheetData(data.refer, data.dados, data.teores, "Sincronizado via Web App", data.historico);
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        alert('Erro ao sincronizar via Web App: ' + err.message);
+                        resetUploadZone();
+                    })
+                    .finally(() => {
+                        syncIcon.className = 'fa-solid fa-sync';
+                    });
+            }
+        }
+
+        // Helper function to load data from Google Sheets via JSONP
+        function loadSheetViaJSONP(spreadsheetId, sheetName) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gviz_callback_' + Math.random().toString(36).substring(2, 15);
+                window[callbackName] = function(response) {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    if (response.status !== 'ok') {
+                        reject(new Error('Erro do Google Sheets: ' + (response.errors ? response.errors[0].detailed_message : 'Desconhecido')));
+                        return;
+                    }
+                    try {
+                        const table = response.table;
+                        const rows = table.rows;
+                        const result = [];
+                        rows.forEach(r => {
+                            if (!r || !r.c) {
+                                result.push([]);
+                                return;
+                            }
+                            const rowData = r.c.map(cell => {
+                                if (!cell) return null;
+                                if (cell.v !== null && cell.v !== undefined) {
+                                    if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
+                                        const parts = cell.v.match(/\d+/g);
+                                        if (parts && parts.length >= 3) {
+                                            return new Date(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+                                        }
+                                    }
+                                    return cell.v;
+                                }
+                                return null;
+                            });
+                            result.push(rowData);
+                        });
+                        if (table.cols && table.cols.some(c => c && c.label && c.label.trim() !== '')) {
+                            const colLabels = table.cols.map(c => c ? (c.label || '') : '');
+                            const firstRowValues = (result.length > 0) ? result[0].map(v => (v || '').toString().trim().toUpperCase()) : [];
+                            const hasHeaderInRows = firstRowValues.some(v => v === 'LAB' || v === 'ID' || v === 'TALHAO' || v === 'TALHÃO' || v === 'INTERESSADO' || v === 'CLIENTE' || v === 'CULTURA' || v === 'PARECER');
+                            if (!hasHeaderInRows) {
+                                result.unshift(colLabels);
+                            }
+                        }
+                        resolve(result);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                const script = document.createElement('script');
+                script.src = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=responseHandler:${callbackName}&sheet=${encodeURIComponent(sheetName)}&headers=0`;
+                script.onerror = function() {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    reject(new Error('Falha ao carregar aba ' + sheetName + '.'));
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        // Process data loaded from Google Drive Sheets
+        function processSpreadsheetData(rowsRefer, rowsDados, rowsTeores, sourceLabel, rowsHist = []) {
+            try {
+                // Parse References
+                appData.references = {};
+                for (let i = 1; i < rowsRefer.length; i++) {
+                    const row = rowsRefer[i];
+                    if (!row || !row[0]) continue;
+                    const crop = row[0].toString().trim().toUpperCase();
+                    appData.references[crop] = {
+                        Ca: { min: parseVal(row[1]),  max: parseVal(row[2])  },
+                        Mg: { min: parseVal(row[3]),  max: parseVal(row[4])  },
+                        K:  { min: parseVal(row[5]),  max: parseVal(row[6])  },
+                        Na: { min: parseVal(row[7]),  max: parseVal(row[8])  },
+                        P_Mehlich: { min: parseVal(row[9]),  max: parseVal(row[10]) },
+                        S_SO4:  { min: parseVal(row[11]), max: parseVal(row[12]) },
+                        P_Resina:  { min: parseVal(row[13]), max: parseVal(row[14]) },
+                        P_Remanescente: { min: parseVal(row[15]), max: parseVal(row[16]) },
+                        Si: { min: parseVal(row[17]), max: parseVal(row[18]) },
+                        B:  { min: parseVal(row[19]), max: parseVal(row[20]) },
+                        Cu: { min: parseVal(row[21]), max: parseVal(row[22]) },
+                        Fe: { min: parseVal(row[23]), max: parseVal(row[24]) },
+                        Mn: { min: parseVal(row[25]), max: parseVal(row[26]) },
+                        Zn: { min: parseVal(row[27]), max: parseVal(row[28]) },
+                        N:  { min: parseVal(row[29]), max: parseVal(row[30]) }
+                    };
+                }
+
+                // Parse Samples and Teores
+                parseSamplesRows(rowsDados, appData);
+                processTeoresRows(rowsTeores, appData);
+                if (rowsHist && rowsHist.length > 1) {
+                    appData.historicalSamples = parseTeoresFromRows(rowsHist);
+                } else {
+                    appData.historicalSamples = {};
+                }
+
+                appData.selectedSamples = {};
+                appData.activeSampleId = null;
+                appData.activeOrderId = null;
+                renderDropZoneUploaded(sourceLabel);
+                renderOrdersList();
+                filterOrders();
+                document.getElementById('list-empty-state').classList.add('hidden');
+                document.getElementById('orders-list').classList.remove('hidden');
+            } catch (err) {
+                console.error(err);
+                alert("Erro ao processar dados da planilha sincronizada: " + err.message);
+                resetUploadZone();
+            }
+        }
+
+        // Generate and load manual mock example data with historical comparison
+        function loadExampleLaudo() {
+            const rowsRefer = [
+                ["CULTURA", "CA_MIN", "CA_MAX", "MG_MIN", "MG_MAX", "K_MIN", "K_MAX", "NA_MIN", "NA_MAX", "P_MEHLICH_MIN", "P_MEHLICH_MAX", "S_SO4_MIN", "S_SO4_MAX", "P_RESINA_MIN", "P_RESINA_MAX", "P_REMANESCENTE_MIN", "P_REMANESCENTE_MAX", "SI_MIN", "SI_MAX", "BORO_MIN", "BORO_MAX", "COBRE_MIN", "COBRE_MAX", "FERRO_MIN", "FERRO_MAX", "MANGANESE_MIN", "MANGANESE_MAX", "ZINCO_MIN", "ZINCO_MAX", "N_MIN", "N_MAX"],
+                ["PASTAGEM", 2.5, 3.0, 0.9, 1.5, 0.16, 0.20, 0.0, 0.1, 35.1, 45.0, 10.0, 15.0, 28.1, 36.0, 15.0, 30.0, 5.0, 15.0, 1.1, 1.3, 1.5, 2.0, 26.0, 44.0, 6.1, 12.0, 2.2, 2.9, 1.0, 2.0],
+                ["PADRÃO", 2.5, 3.0, 0.9, 1.5, 0.16, 0.20, 0.0, 0.1, 35.1, 45.0, 10.0, 15.0, 28.1, 36.0, 15.0, 30.0, 5.0, 15.0, 1.1, 1.3, 1.5, 2.0, 26.0, 44.0, 6.1, 12.0, 2.2, 2.9, 1.0, 2.0]
+            ];
+            const rowsDados = [
+                ["Nº LABOR", "INTERESSADO", "PROPRIEDADE", "MUNICÍPIO", "ESTADO", "REMETENTE", "TALHÃO", "CULTURA", "DT. ENTRADA", "DT. COLETA", "DT. EMISSÃO", "PEDIDO", "PROFUNDIDADE", "PARECER"],
+                ["2026/4087", "TRT Luziânia", "FAZENDA LUZIÂNIA", "Luziânia", "GO", "Particular", "AM 1", "PASTAGEM", "04/05/2026", "04/05/2026", "27/05/2026", "4087", "0 - 20 cm", "Solo com acidez moderada (pH 5,84) e V% de 36,1%, abaixo do ideal para pastagem (45-50%). Observa-se evolução positiva nos teores de Cálcio (de 0,45 para 0,71) e Fósforo (de 1,50 para 2,89 mg/dm³) em relação à safra anterior (2025). Recomenda-se manutenção da calagem e adubação fosfatada."]
+            ];
+            const rowsTeores = [
+                ["LAB", "ID", "Talhão", "Prof.", "pH", "pH", "Ca+Mg", "Ca", "Mg", "Al", "H+Al", "K", "K", "PMELICH 1", "P RESINA", "Premanescente", "Prelativo", "NiCriP", "NiCriS", "NiCriZn", "S", "Mat. Org.", "C. organico", "B", "Cu", "Fe", "Mn", "Zn", "Na", "Argila", "Silte", "Areia", "CTC", "V", "m", "Ca/CTC", "Mg/CTC", "K/CTC", "H+Al/CTC", "Ca/Mg", "Ca/K", "Mg/K", "Soma de bases", "Al/CTC", "CTC efetiva", "MO"],
+                [null, null, null, null, "CaCl2", "H2O", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "mg/dm³", "cmolc/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "%", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "g/Kg", "g/Kg", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "g/Kg", "g/Kg", "g/Kg", "cmolc/dm³", "%", "%", "%", "%", "%", "%", null, null, null, "cmolc/dm³", null, "t", null],
+                ["AM 1", "2026/4087", "AM 1", "0-20", 5.84, 6.40, 1.17, 0.71, 0.46, 0.00, 2.25, 39, 0.10, 2.89, 30.0, 25.0, 42.0, 12.0, 10.0, 1.5, 12.0, 33, 19.4, 0.50, 1.70, 35.0, 8.50, 2.50, 0.02, 280, 95, 625, 3.52, 36.1, 0.0, 20.2, 13.1, 2.8, 63.9, 1.54, 7.1, 4.6, 1.27, 0.0, 1.27, 33, "Argilosa", "Solo com acidez moderada (pH 5,84) e V% de 36,1%, abaixo do ideal para pastagem (45-50%). Observa-se evolução positiva nos teores de Cálcio (de 0,45 para 0,71) e Fósforo (de 1,50 para 2,89 mg/dm³) em relação à safra anterior (2025). Recomenda-se manutenção da calagem e adubação fosfatada."]
+            ];
+            const rowsHist = [
+                ["LAB", "ID", "Talhão", "Prof.", "pH", "pH", "Ca+Mg", "Ca", "Mg", "Al", "H+Al", "K", "K", "PMELICH 1", "P RESINA", "Premanescente", "Prelativo", "NiCriP", "NiCriS", "NiCriZn", "S", "Mat. Org.", "C. organico", "B", "Cu", "Fe", "Mn", "Zn", "Na", "Argila", "Silte", "Areia", "CTC", "V", "m", "Ca/CTC", "Mg/CTC", "K/CTC", "H+Al/CTC", "Ca/Mg", "Ca/K", "Mg/K", "Soma de bases", "Al/CTC", "CTC efetiva", "MO"],
+                [null, null, null, null, "CaCl2", "H2O", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "cmolc/dm³", "mg/dm³", "cmolc/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "%", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "g/Kg", "g/Kg", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "mg/dm³", "g/Kg", "g/Kg", "g/Kg", "cmolc/dm³", "%", "%", "%", "%", "%", "%", null, null, null, "cmolc/dm³", null, "t", null],
+                ["AM 1", "2025/4087", "AM 1", "0-20", 4.90, 5.50, 0.85, 0.45, 0.40, 0.35, 2.80, 25, 0.06, 1.50, 20.0, 22.0, 30.0, 12.0, 10.0, 1.5, 8.0, 25, 14.5, 0.30, 1.10, 30.0, 5.50, 1.80, 0.01, 280, 95, 625, 3.71, 24.5, 27.5, 12.1, 10.8, 1.6, 75.5, 1.12, 7.5, 6.7, 0.91, 9.4, 1.26, 25, "Argilosa", "Laudo anterior de 2025."]
+            ];
+
+            appData.years.current = '2026';
+            appData.years.previous = '2025';
+            const curInput = document.getElementById('config-year-current');
+            const prevInput = document.getElementById('config-year-previous');
+            if (curInput) curInput.value = '2026';
+            if (prevInput) prevInput.value = '2025';
+
+            processSpreadsheetData(rowsRefer, rowsDados, rowsTeores, "Exemplo Gerado Manualmente (com Histórico)", rowsHist);
+            toggleOrderAccordion("4087");
+            setActiveSample("2026/4087");
+        }
+    </script>
+</body>
+</html>

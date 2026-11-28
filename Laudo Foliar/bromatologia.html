@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solo & Companhia - Emissão de Laudos Bromatológicos</title>
+    <!-- Tailwind CSS (CDN loaded) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel Parsing -->
+    <script src="js/xlsx.full.min.js"></script>
+    <!-- html2pdf.js for local PDF generation -->
+    <script src="js/html2pdf.bundle.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .a4-container {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            padding: 10mm 15mm;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+            color: black;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .table-border { border-collapse: collapse; }
+        .table-border th, .table-border td { border: 1px solid #9ca3af; }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        /* Printing logic */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                display: block !important;
+            }
+            .a4-container {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 10mm 15mm !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+            }
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eafff0',
+                            100: '#d0fbe0',
+                            200: '#a3f5c3',
+                            500: '#16a34a',
+                            600: '#15803d',
+                            700: '#166534',
+                            800: '#14532d',
+                            900: '#052e16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- Header bar -->
+    <header class="bg-brand-800 border-b border-brand-700/50 px-6 py-4 flex items-center justify-between shadow-lg no-print">
+        <div class="flex items-center gap-3">
+            <div class="bg-white/10 p-2 rounded-lg border border-white/10 shadow-inner">
+                <svg width="38" height="38" viewBox="0 0 100 100" class="text-white fill-current">
+                    <path d="M50 90 C30 90 20 80 20 80 C20 80 20 60 50 60 C80 60 80 80 80 80 C80 80 70 90 50 90 Z" fill="#ffffff" opacity="0.3"/>
+                    <path d="M50 60 Q50 30 30 20 Q45 20 50 40 Q55 20 70 20 Q50 30 50 60 Z" fill="#ffffff"/>
+                    <path d="M50 60 Q50 40 40 30 Q50 35 50 60 Z" fill="#e1ede6"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                    Solo & Companhia 
+                    <span class="text-xs px-2 py-0.5 bg-emerald-600 rounded-full font-medium tracking-wide uppercase">Bromatológico</span>
+                </h1>
+                <p class="text-xs text-brand-200">Sistema de Emissão e Validação de Laudos Bromatológicos</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <button onclick="loadDemoData()" class="bg-slate-800 hover:bg-slate-700 transition-all font-semibold text-xs text-slate-200 px-3.5 py-2 rounded-lg border border-slate-700 flex items-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles text-emerald-450"></i> Carregar Dados Demo
+            </button>
+            <button onclick="document.getElementById('file-upload').click()" class="bg-brand-500 hover:bg-brand-600 transition-all font-semibold text-xs text-white px-3.5 py-2 rounded-lg shadow-md hover:shadow-brand-500/20 border border-brand-400/20 flex items-center gap-2">
+                <i class="fa-solid fa-file-excel"></i> Importar Planilha
+            </button>
+            <input type="file" id="file-upload" accept=".xlsx, .xlsm" class="hidden" onchange="handleFileSelect(event)">
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex overflow-hidden no-print">
+
+        <!-- Sidebar / Selection Panel -->
+        <section class="w-[380px] border-r border-slate-800 bg-slate-900 flex flex-col flex-shrink-0">
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-800 bg-slate-950/40 flex-shrink-0 text-xs select-none">
+                <button id="tab-amostras" onclick="switchSidebarTab('amostras')" class="flex-1 py-3 text-center font-bold border-b-2 border-brand-500 text-brand-400 bg-slate-900/40 focus:outline-none">
+                    <i class="fa-solid fa-list mr-1"></i> Amostras
+                </button>
+                <button id="tab-editar" onclick="switchSidebarTab('editar')" class="flex-1 py-3 text-center font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none">
+                    <i class="fa-solid fa-pen-to-square mr-1"></i> Editar Dados
+                </button>
+            </div>
+
+            <!-- Tab 1: Amostras Content -->
+            <div id="sidebar-amostras-content" class="flex flex-col flex-1 overflow-hidden">
+                <!-- Dropzone -->
+                <div id="drop-zone" class="m-4 mb-2 p-4 border-2 border-dashed border-slate-700 hover:border-brand-500/60 rounded-xl bg-slate-800/40 hover:bg-slate-800/80 transition-all text-center cursor-pointer flex flex-col items-center justify-center group" onclick="document.getElementById('file-upload').click()">
+                    <div class="bg-slate-800 p-2.5 rounded-full mb-2 text-slate-400 group-hover:text-brand-400 group-hover:scale-105 transition-all border border-slate-700/60 shadow-inner">
+                        <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-300 block mb-0.5">Arrastar planilha Excel aqui</span>
+                    <span class="text-[9px] text-slate-500">ou clique para procurar (.xlsx ou .xlsm)</span>
+                </div>
+
+                <!-- Template Download -->
+                <div class="px-4 pb-3 flex gap-2">
+                    <button onclick="downloadExcelTemplate()" class="flex-1 bg-slate-800/60 hover:bg-slate-750 border border-slate-700/60 rounded py-1.5 text-[9px] font-bold text-slate-300 flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-file-excel text-emerald-500"></i> Baixar Planilha Modelo
+                    </button>
+                </div>
+
+                <!-- Search and Manual Addition -->
+                <div class="px-4 pb-3 flex gap-2">
+                    <div class="relative flex-1">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" id="search-input" placeholder="Buscar pedido, cliente..." class="w-full bg-slate-800/60 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500 transition-colors" oninput="filterOrders()">
+                    </div>
+                    <button onclick="createNewManualOrder()" class="bg-brand-500/20 hover:bg-brand-500/40 border border-brand-500/40 rounded-lg px-3 text-[10px] font-bold text-brand-300 flex items-center gap-1" title="Criar Amostra Manual">
+                        <i class="fa-solid fa-plus text-[9px]"></i> Novo
+                    </button>
+                </div>
+
+                <!-- Orders/Samples Tree list -->
+                <div class="flex-1 overflow-y-auto px-4 space-y-3 pb-6">
+                    <!-- Empty state for list -->
+                    <div id="list-empty-state" class="text-center py-12 text-slate-500">
+                        <i class="fa-solid fa-folder-open text-3xl mb-3 text-slate-700"></i>
+                        <p class="text-xs">Nenhuma planilha carregada</p>
+                    </div>
+
+                    <div id="orders-list" class="space-y-3 hidden">
+                        <!-- Dynamic orders list will be injected here -->
+                    </div>
+                </div>
+
+                <!-- Signature and Config Settings -->
+                <div class="p-4 border-t border-slate-800 bg-slate-950/40 space-y-3">
+                    <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <i class="fa-solid fa-signature text-brand-400"></i> Responsável Técnica
+                    </h3>
+                    <div class="grid grid-cols-1 gap-2">
+                        <input type="text" id="config-name" value="Laercia L. Moura Ferreira" placeholder="Nome" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="config-title" value="Eng. Agrônoma" placeholder="Título" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                            <input type="text" id="config-crea" value="CREA-GO 8903/D" placeholder="Registro" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500" oninput="updateReportSettings()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Editar Dados Content -->
+            <div id="sidebar-editar-content" class="flex flex-col flex-1 overflow-y-auto hidden">
+                <!-- No active sample message -->
+                <div id="no-edit-message" class="text-center py-16 px-6 text-slate-500">
+                    <i class="fa-solid fa-pen-to-square text-3xl mb-3 text-slate-700"></i>
+                    <p class="text-xs font-semibold mb-1">Nenhuma Amostra Selecionada</p>
+                    <p class="text-[10px] text-slate-600">Selecione ou crie uma amostra na aba "Amostras" para liberar a edição manual dos dados.</p>
+                </div>
+
+                <!-- Form fields wrapper -->
+                <div id="edit-fields-container" class="p-4 space-y-4 hidden">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Amostra Ativa</label>
+                        <select id="edit-sample-select" onchange="populateFieldsForSelectedSample()" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-500"></select>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button onclick="addNewSampleToActiveOrder()" class="flex-1 bg-emerald-700 hover:bg-emerald-600 transition-colors rounded py-1.5 text-[10px] font-bold text-white flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-plus"></i> Amostra
+                        </button>
+                        <button onclick="deleteActiveSample()" class="bg-red-950/60 hover:bg-red-900 border border-red-800/40 transition-colors rounded px-3 py-1.5 text-[10px] font-bold text-red-300 flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-trash"></i> Excluir
+                        </button>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <!-- Client/Header inputs -->
+                    <div class="space-y-3">
+                        <h4 class="text-[10px] font-bold text-emerald-450 uppercase tracking-wider">Identificação</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Nº Laboratório</label>
+                                <input type="text" id="edit-laborId" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Identificação Amostra</label>
+                                <input type="text" id="edit-identificacao" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Interessado</label>
+                            <input type="text" id="edit-cliente" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Propriedade</label>
+                                <input type="text" id="edit-propriedade" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Município / UF</label>
+                                <div class="flex gap-1">
+                                    <input type="text" id="edit-municipio" oninput="updateSampleFromForm()" placeholder="Cidade" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                                    <input type="text" id="edit-estado" oninput="updateSampleFromForm()" placeholder="UF" class="w-10 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 text-center focus:outline-none focus:border-brand-500">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Remetente</label>
+                                <input type="text" id="edit-remetente" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Nº Pedido</label>
+                                <input type="text" id="edit-pedidoId" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Dt. Entrada</label>
+                                <input type="text" id="edit-dtEntrada" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-slate-500 font-bold block mb-0.5">Dt. Emissão</label>
+                                <input type="text" id="edit-dtEmissao" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <!-- Resultados Analíticos Inputs -->
+                    <div class="space-y-3">
+                        <h4 class="text-[10px] font-bold text-emerald-450 uppercase tracking-wider">Resultados Analíticos (%)</h4>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Prot. Bruta (PB)</label>
+                                <input type="text" id="edit-PB" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Umidade (UM)</label>
+                                <input type="text" id="edit-UM" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Mat. Seca (MS)</label>
+                                <input type="text" id="edit-MS" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Fibra Bruta (FB)</label>
+                                <input type="text" id="edit-FB" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Ext. Etéreo (EE)</label>
+                                <input type="text" id="edit-EE" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Cinzas (MM)</label>
+                                <input type="text" id="edit-MM" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Cálcio (Ca)</label>
+                                <input type="text" id="edit-Ca" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Fósforo (P)</label>
+                                <input type="text" id="edit-P" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">NDT</label>
+                                <input type="text" id="edit-NDT" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">ENN</label>
+                                <input type="text" id="edit-ENN" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <!-- Determinações Especiais Inputs -->
+                    <div class="space-y-3">
+                        <h4 class="text-[10px] font-bold text-emerald-450 uppercase tracking-wider">Determinações Especiais (%)</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">FDN (%)</label>
+                                <input type="text" id="edit-FDN" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">FDA (%)</label>
+                                <input type="text" id="edit-FDA" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-800">
+
+                    <!-- Determinações Opcionais Inputs -->
+                    <div class="space-y-3 pb-8">
+                        <h4 class="text-[10px] font-bold text-emerald-450 uppercase tracking-wider">Determinações Opcionais</h4>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Ácido Cítrico %</label>
+                                <input type="text" id="edit-solubilidade" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">NNP %</label>
+                                <input type="text" id="edit-NNP" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Potássio (K) %</label>
+                                <input type="text" id="edit-K" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Sódio (Na) %</label>
+                                <input type="text" id="edit-Na" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Enxofre (S) %</label>
+                                <input type="text" id="edit-S" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Magnésio (Mg) %</label>
+                                <input type="text" id="edit-Mg" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">pH</label>
+                                <input type="text" id="edit-pH" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Boro (B) ppm</label>
+                                <input type="text" id="edit-B" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Cobre (Cu) ppm</label>
+                                <input type="text" id="edit-Cu" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Ferro (Fe) ppm</label>
+                                <input type="text" id="edit-Fe" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Manganês (Mn) ppm</label>
+                                <input type="text" id="edit-Mn" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Zinco (Zn) ppm</label>
+                                <input type="text" id="edit-Zn" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                            <div>
+                                <label class="text-[8px] text-slate-500 font-bold block mb-0.5">Cobalto (Co) ppm</label>
+                                <input type="text" id="edit-Co" oninput="updateSampleFromForm()" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-brand-500 text-center">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Panel (Report Preview & Actions) -->
+        <section class="flex-1 bg-slate-950 flex flex-col overflow-hidden relative">
+            <!-- Selection Summary & Actions bar -->
+            <div id="action-bar" class="bg-slate-900 border-b border-slate-800/80 px-6 py-3 flex items-center justify-between hidden">
+                <div class="flex items-center gap-4">
+                    <span id="selected-summary-text" class="text-xs text-slate-300 font-medium">Nenhum laudo selecionado</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="downloadSelectedPDF()" class="bg-slate-850 hover:bg-slate-750 transition-all font-semibold text-xs text-slate-200 px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md border border-slate-700">
+                        <i class="fa-solid fa-file-pdf text-red-500"></i> Baixar PDF
+                    </button>
+                    <button onclick="printSelected()" class="bg-brand-600 hover:bg-brand-500 transition-all font-semibold text-xs text-white px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md">
+                        <i class="fa-solid fa-print"></i> Imprimir Selecionados
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Workspace -->
+            <div class="flex-1 overflow-y-auto p-8 flex justify-center items-start relative bg-slate-950">
+                <!-- App empty state -->
+                <div id="preview-empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-400">
+                    <div class="w-20 h-20 bg-slate-900 border border-slate-800 flex items-center justify-center rounded-2xl shadow-lg mb-4 text-slate-600">
+                        <i class="fa-solid fa-wheat-awn text-4xl text-emerald-500 animate-pulse"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-200 mb-1">Aguardando Importação</h3>
+                    <p class="text-xs text-slate-500 max-w-sm">Carregue a planilha Excel ao lado para gerar, editar, visualizar e imprimir os laudos de análise bromatológica.</p>
+                </div>
+
+                <!-- Report preview container wrapper -->
+                <div id="report-preview-wrapper" class="hidden">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 flex items-center justify-between shadow-md">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="text-slate-400">Visualizando:</span>
+                            <span id="previewing-sample-name" class="font-bold text-slate-200">Amostra #</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="downloadSingleActiveSamplePDF()" class="bg-slate-800 hover:bg-slate-750 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <i class="fa-solid fa-file-pdf text-red-500"></i> PDF
+                            </button>
+                            <button onclick="printSingleActiveSample()" class="bg-brand-600 hover:bg-brand-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <i class="fa-solid fa-print"></i> Imprimir
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Single Report A4 Sheet -->
+                    <div id="single-report-preview" class="shadow-2xl border border-slate-800 rounded-lg overflow-hidden">
+                        <!-- Dynamic report html gets loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Hidden Printable Area (Used during print trigger only) -->
+    <div id="print-area" class="hidden"></div>
+
+    <script>
+        // State variables
+        let appData = {
+            samples: {},    // keyed by laborId
+            orders: {},     // keyed by orderId -> array of samples
+            activeSampleId: null,
+            activeOrderId: null,
+            selectedSamples: {}, // laborId -> boolean
+            signature: {
+                name: 'Laercia L. Moura Ferreira',
+                title: 'Eng. Agrônoma',
+                crea: 'CREA-GO 8903/D'
+            }
+        };
+
+        // Drag & Drop events
+        const dropZone = document.getElementById('drop-zone');
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-brand-500', 'bg-slate-850');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-brand-500', 'bg-slate-850');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                const input = document.getElementById('file-upload');
+                input.files = files;
+                handleFileSelect({ target: input });
+            }
+        });
+
+        // Tab Switching
+        function switchSidebarTab(tabName) {
+            const btnAmostras = document.getElementById('tab-amostras');
+            const btnEditar = document.getElementById('tab-editar');
+            const divAmostras = document.getElementById('sidebar-amostras-content');
+            const divEditar = document.getElementById('sidebar-editar-content');
+
+            if (tabName === 'amostras') {
+                btnAmostras.classList.add('border-brand-500', 'text-brand-400 bg-slate-900/40');
+                btnAmostras.classList.remove('border-transparent', 'text-slate-400');
+                btnEditar.classList.add('border-transparent', 'text-slate-400');
+                btnEditar.classList.remove('border-brand-500', 'text-brand-400 bg-slate-900/40');
+                divAmostras.classList.remove('hidden');
+                divEditar.classList.add('hidden');
+            } else {
+                btnEditar.classList.add('border-brand-500', 'text-brand-400 bg-slate-900/40');
+                btnEditar.classList.remove('border-transparent', 'text-slate-400');
+                btnAmostras.classList.add('border-transparent', 'text-slate-400');
+                btnAmostras.classList.remove('border-brand-500', 'text-brand-400 bg-slate-900/40');
+                divEditar.classList.remove('hidden');
+                divAmostras.classList.add('hidden');
+                
+                // Refresh Edit Sidebar State
+                if (appData.activeSampleId) {
+                    document.getElementById('no-edit-message').classList.add('hidden');
+                    document.getElementById('edit-fields-container').classList.remove('hidden');
+                    setupEditSelectDropdown();
+                } else {
+                    document.getElementById('no-edit-message').classList.remove('hidden');
+                    document.getElementById('edit-fields-container').classList.add('hidden');
+                }
+            }
+        }
+
+        // Parse Excel Helper
+        function parseExcelDate(serial) {
+            if (!serial) return '***';
+            if (serial instanceof Date) {
+                return serial.toLocaleDateString('pt-BR');
+            }
+            if (typeof serial === 'number') {
+                const date = new Date((serial - 25569) * 86400 * 1000);
+                return date.toLocaleDateString('pt-BR');
+            }
+            return serial.toString();
+        }
+
+        function parseVal(v) {
+            if (v === null || v === undefined) return '***';
+            const clean = v.toString().trim();
+            if (clean === 'NS' || clean === '***' || clean === '-' || clean === '') return '***';
+            return clean;
+        }
+
+        // File loading entry point
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Show loading state
+            dropZone.innerHTML = `
+                <div class="text-brand-400 animate-spin mb-3">
+                    <i class="fa-solid fa-spinner text-3xl"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300">Lendo e mapeando planilha...</span>
+                <span class="text-[10px] text-slate-500">Isso pode levar alguns segundos</span>
+            `;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+
+                    // Load Sheets
+                    const wsDados = workbook.Sheets['DADOS DO PEDIDO'];
+                    const wsTeores = workbook.Sheets['VAL. TEORES'];
+
+                    if (!wsDados || !wsTeores) {
+                        alert('A planilha importada não possui as abas necessárias ("DADOS DO PEDIDO", "VAL. TEORES")!');
+                        resetUploadZone();
+                        return;
+                    }
+
+                    const rowsDados = XLSX.utils.sheet_to_json(wsDados, { header: 1, defval: null });
+                    const rowsTeores = XLSX.utils.sheet_to_json(wsTeores, { header: 1, defval: null });
+
+                    // Parse Samples
+                    appData.samples = {};
+                    appData.orders = {};
+                    
+                    for (let i = 1; i < rowsDados.length; i++) {
+                        const row = rowsDados[i];
+                        if (!row || !row[0]) continue;
+                        const laborId = row[0].toString().trim();
+                        const pedidoId = row[9] ? row[9].toString().trim() : '***';
+
+                        const sample = {
+                            laborId: laborId,
+                            cliente: row[1] ? row[1].toString().trim() : '***',
+                            propriedade: row[2] ? row[2].toString().trim() : '***',
+                            municipio: row[3] ? row[3].toString().trim() : '***',
+                            estado: row[4] ? row[4].toString().trim() : '***',
+                            remetente: row[5] ? row[5].toString().trim() : '***',
+                            identificacao: row[6] ? row[6].toString().trim() : '***',
+                            dtEntrada: parseExcelDate(row[7]),
+                            dtEmissao: parseExcelDate(row[8]),
+                            pedidoId: pedidoId,
+                            teores: {}
+                        };
+
+                        appData.samples[laborId] = sample;
+
+                        if (!appData.orders[pedidoId]) {
+                            appData.orders[pedidoId] = [];
+                        }
+                        appData.orders[pedidoId].push(sample);
+                    }
+
+                    // Parse Teores and merge
+                    for (let i = 1; i < rowsTeores.length; i++) {
+                        const row = rowsTeores[i];
+                        if (!row || !row[0]) continue;
+                        const laborId = row[0].toString().trim();
+                        const sample = appData.samples[laborId];
+                        if (!sample) continue;
+
+                        sample.teores = {
+                            PB: parseVal(row[1]),
+                            UM: parseVal(row[2]),
+                            MS: parseVal(row[3]),
+                            FB: parseVal(row[4]),
+                            EE: parseVal(row[5]),
+                            MM: parseVal(row[6]),
+                            Ca: parseVal(row[7]),
+                            P:  parseVal(row[8]),
+                            NDT: parseVal(row[9]),
+                            ENN: parseVal(row[10]),
+                            FDN: parseVal(row[11]),
+                            FDA: parseVal(row[12]),
+                            solubilidade: parseVal(row[13]),
+                            NNP: parseVal(row[14]),
+                            K:   parseVal(row[15]),
+                            Na:  parseVal(row[16]),
+                            S:   parseVal(row[17]),
+                            Mg:  parseVal(row[18]),
+                            pH:  parseVal(row[19]),
+                            B:   parseVal(row[20]),
+                            Cu:  parseVal(row[21]),
+                            Fe:  parseVal(row[22]),
+                            Mn:  parseVal(row[23]),
+                            Zn:  parseVal(row[24]),
+                            Co:  parseVal(row[25])
+                        };
+                    }
+
+                    appData.selectedSamples = {};
+                    appData.activeSampleId = null;
+                    appData.activeOrderId = null;
+
+                    renderDropZoneUploaded(file.name);
+                    renderOrdersList();
+                    filterOrders();
+                    
+                    document.getElementById('list-empty-state').classList.add('hidden');
+                    document.getElementById('orders-list').classList.remove('hidden');
+
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao processar o arquivo Excel: ' + err.message);
+                    resetUploadZone();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Reset Upload Zone HTML
+        function resetUploadZone() {
+            dropZone.innerHTML = `
+                <div class="bg-slate-800 p-2.5 rounded-full mb-2 text-slate-400 group-hover:text-brand-400 group-hover:scale-105 transition-all border border-slate-700/60 shadow-inner">
+                    <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+                </div>
+                <span class="text-xs font-semibold text-slate-300 block mb-0.5">Arrastar planilha Excel aqui</span>
+                <span class="text-[9px] text-slate-500">ou clique para procurar (.xlsx ou .xlsm)</span>
+            `;
+            document.getElementById('list-empty-state').classList.remove('hidden');
+            document.getElementById('orders-list').classList.add('hidden');
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('preview-empty-state').classList.remove('hidden');
+            document.getElementById('report-preview-wrapper').classList.add('hidden');
+        }
+
+        function renderDropZoneUploaded(filename) {
+            dropZone.innerHTML = `
+                <div class="bg-brand-500/10 p-3 rounded-full mb-2 text-brand-400 border border-brand-500/20 shadow-inner">
+                    <i class="fa-solid fa-circle-check text-xl"></i>
+                </div>
+                <span class="text-xs font-bold text-slate-200 block truncate max-w-[280px]" title="${filename}">${filename}</span>
+                <span class="text-[9px] text-brand-400 mt-1 flex items-center gap-1 font-semibold">
+                    Planilha Carregada <i class="fa-solid fa-arrows-rotate animate-pulse text-[8px]" onclick="event.stopPropagation(); document.getElementById('file-upload').click()"></i>
+                </span>
+            `;
+        }
+
+        // Render Sidebar List
+        function renderOrdersList() {
+            const listContainer = document.getElementById('orders-list');
+            listContainer.innerHTML = '';
+
+            const orderKeys = Object.keys(appData.orders).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+
+            orderKeys.forEach(orderId => {
+                const samples = appData.orders[orderId];
+                const clientName = samples[0].cliente;
+
+                const orderCard = document.createElement('div');
+                orderCard.className = `bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 rounded-xl overflow-hidden transition-all duration-200 order-item-card`;
+                orderCard.setAttribute('data-order-id', orderId);
+                orderCard.setAttribute('data-client', clientName);
+
+                let samplesHTML = '';
+                samples.forEach(sample => {
+                    const isSelected = appData.selectedSamples[sample.laborId] ? 'checked' : '';
+                    samplesHTML += `
+                        <div class="flex items-center justify-between py-1.5 px-3 hover:bg-slate-800/50 transition-colors text-[11px] rounded-lg">
+                            <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0 pr-2">
+                                <input type="checkbox" data-labor-id="${sample.laborId}" ${isSelected} class="sample-checkbox rounded border-slate-700 bg-slate-900 text-brand-500 focus:ring-brand-500 w-3.5 h-3.5" onclick="event.stopPropagation(); handleSampleCheckboxClick(this)">
+                                <span class="font-medium text-slate-400 hover:text-slate-200 text-[10px] w-12 flex-shrink-0">Lab ${sample.laborId}</span>
+                                <span class="text-slate-200 truncate font-semibold" title="${sample.identificacao}">${sample.identificacao}</span>
+                            </label>
+                            <button onclick="setActiveSample('${sample.laborId}')" class="text-slate-500 hover:text-brand-400 p-1 transition-colors text-[10px] flex items-center gap-1 font-medium bg-slate-900/60 rounded border border-slate-800 hover:border-brand-500/20">
+                                Ver <i class="fa-solid fa-chevron-right text-[8px]"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+
+                orderCard.innerHTML = `
+                    <div class="px-4 py-3 flex items-center justify-between cursor-pointer border-b border-slate-850/60" onclick="toggleOrderAccordion('${orderId}')">
+                        <div class="min-w-0 flex-1 pr-3">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="text-xs font-bold text-slate-200">Pedido #${orderId}</span>
+                                <span class="text-[9px] px-1.5 py-0.2 bg-brand-500/20 text-brand-300 border border-brand-500/10 rounded font-bold uppercase tracking-wide">Bromatologia</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 truncate font-medium"><i class="fa-regular fa-user text-[9px] mr-1"></i>${clientName}</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <span class="text-[10px] bg-slate-900 text-slate-400 font-semibold px-2 py-0.5 rounded-full border border-slate-800">${samples.length}</span>
+                            <i id="arrow-${orderId}" class="fa-solid fa-chevron-down text-slate-500 text-[9px] transition-transform duration-200"></i>
+                        </div>
+                    </div>
+                    <div id="body-${orderId}" class="hidden p-2 space-y-1 bg-slate-950/40 border-t border-slate-850/20">
+                        <div class="flex items-center justify-between px-3 py-1 mb-1 border-b border-slate-900 pb-1.5">
+                            <label class="flex items-center gap-1.5 cursor-pointer text-[10px] font-bold text-slate-400 hover:text-slate-300">
+                                <input type="checkbox" class="rounded border-slate-700 bg-slate-900 text-brand-500 focus:ring-brand-500 w-3 h-3" onchange="toggleSelectAllInOrder('${orderId}', this.checked)">
+                                Selecionar Todos
+                            </label>
+                        </div>
+                        <div class="space-y-0.5">
+                            ${samplesHTML}
+                        </div>
+                    </div>
+                `;
+
+                listContainer.appendChild(orderCard);
+            });
+        }
+
+        // Filter Sidebar List
+        function filterOrders() {
+            const query = document.getElementById('search-input').value.toUpperCase().trim();
+            const cards = document.querySelectorAll('.order-item-card');
+
+            cards.forEach(card => {
+                const orderId = card.getAttribute('data-order-id').toUpperCase();
+                const client = card.getAttribute('data-client').toUpperCase();
+
+                if (!query || orderId.includes(query) || client.includes(query)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Accordion toggle
+        function toggleOrderAccordion(orderId) {
+            const body = document.getElementById(`body-${orderId}`);
+            const arrow = document.getElementById(`arrow-${orderId}`);
+
+            if (body.classList.contains('hidden')) {
+                body.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+                appData.activeOrderId = orderId;
+            } else {
+                body.classList.add('hidden');
+                arrow.classList.remove('rotate-180');
+            }
+        }
+
+        // Handle checkboxes click
+        function handleSampleCheckboxClick(checkbox) {
+            const laborId = checkbox.getAttribute('data-labor-id');
+            appData.selectedSamples[laborId] = checkbox.checked;
+            updateActionBar();
+        }
+
+        // Select all in order
+        function toggleSelectAllInOrder(orderId, isChecked) {
+            const orderCard = document.querySelector(`.order-item-card[data-order-id="${orderId}"]`);
+            const checkboxes = orderCard.querySelectorAll('.sample-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = isChecked;
+                const laborId = cb.getAttribute('data-labor-id');
+                appData.selectedSamples[laborId] = isChecked;
+            });
+            updateActionBar();
+        }
+
+        // Action bar update
+        function updateActionBar() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            const actionBar = document.getElementById('action-bar');
+            const summaryText = document.getElementById('selected-summary-text');
+
+            if (selectedIds.length > 0) {
+                actionBar.classList.remove('hidden');
+                summaryText.innerHTML = `
+                    <i class="fa-solid fa-circle-check text-brand-400 mr-1.5"></i>
+                    <strong class="text-white">${selectedIds.length}</strong> ${selectedIds.length === 1 ? 'laudo selecionado' : 'laudos selecionados'} para imprimir/PDF
+                `;
+            } else {
+                actionBar.classList.add('hidden');
+            }
+        }
+
+        // Set Active Preview Sample
+        function setActiveSample(laborId) {
+            appData.activeSampleId = laborId;
+            const sample = appData.samples[laborId];
+            if (!sample) return;
+
+            appData.activeOrderId = sample.pedidoId;
+
+            document.getElementById('previewing-sample-name').textContent = `Amostra: ${sample.identificacao} (Nº Laboratório: ${sample.laborId})`;
+
+            const reportHTML = renderReportHTML(sample);
+            document.getElementById('single-report-preview').innerHTML = reportHTML;
+
+            document.getElementById('preview-empty-state').classList.add('hidden');
+            document.getElementById('report-preview-wrapper').classList.remove('hidden');
+            
+            // Sync values to edit tab if visible
+            if (!document.getElementById('sidebar-editar-content').classList.contains('hidden')) {
+                document.getElementById('no-edit-message').classList.add('hidden');
+                document.getElementById('edit-fields-container').classList.remove('hidden');
+                setupEditSelectDropdown();
+            }
+        }
+
+        // Update settings dynamically from input
+        function updateReportSettings() {
+            appData.signature.name = document.getElementById('config-name').value;
+            appData.signature.title = document.getElementById('config-title').value;
+            appData.signature.crea = document.getElementById('config-crea').value;
+
+            if (appData.activeSampleId) {
+                setActiveSample(appData.activeSampleId);
+            }
+        }
+
+        // Render HTML for report
+        function renderReportHTML(sample) {
+            const getVal = (val) => {
+                if (val === null || val === undefined || val === '' || val === '***') return '***';
+                // Check if numeric, and format to 2 decimals or keep original if string
+                const f = parseFloat(val);
+                return isNaN(f) ? val.toString().trim() : f.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            };
+
+            // Calculations helper
+            let umidShow = getVal(sample.teores.UM);
+            let matSecaShow = getVal(sample.teores.MS);
+            if (umidShow === '***' && matSecaShow !== '***') {
+                const ms = parseFloat(matSecaShow.replace(',', '.'));
+                if (!isNaN(ms)) umidShow = (100 - ms).toFixed(2).replace('.', ',');
+            } else if (matSecaShow === '***' && umidShow !== '***') {
+                const um = parseFloat(umidShow.replace(',', '.'));
+                if (!isNaN(um)) matSecaShow = (100 - um).toFixed(2).replace('.', ',');
+            }
+
+            return `
+                <div class="a4-container mx-auto relative shadow-sm text-gray-800 text-[10px] leading-tight bg-white">
+                    <!-- Top border green bar -->
+                    <div class="absolute top-0 left-0 right-0 h-[4mm] bg-brand-600 print:bg-brand-600"></div>
+                    
+                    <!-- Header Section -->
+                    <div class="flex justify-between items-start mb-4 mt-2">
+                        <!-- Logo -->
+                        <div class="flex flex-col items-start leading-none">
+                            <img src="img/logo.png" alt="Solo & Companhia" class="h-20 w-auto object-contain">
+                            <span class="text-[6.5px] uppercase tracking-widest text-gray-500 font-bold mt-1">Análises para Agropecuária</span>
+                        </div>
+
+                        <!-- Customer Info (2 columns) -->
+                        <div class="flex-1 grid grid-cols-2 gap-y-1 gap-x-6 text-[9.5px] border border-gray-300 rounded-xl p-3 ml-6">
+                            <div>
+                                <div><strong class="text-gray-900 font-bold">INTERESSADO:</strong> ${sample.cliente}</div>
+                                <div><strong class="text-gray-900 font-bold">PROPRIEDADE:</strong> ${sample.propriedade}</div>
+                                <div><strong class="text-gray-900 font-bold">MUNICÍPIO:</strong> ${sample.municipio} - ${sample.estado}</div>
+                                <div><strong class="text-gray-900 font-bold">REMETENTE:</strong> ${sample.remetente}</div>
+                            </div>
+                            <div class="text-right">
+                                <div><strong class="text-gray-900 font-bold">ENTRADA:</strong> ${sample.dtEntrada}</div>
+                                <div><strong class="text-gray-900 font-bold">EMISSÃO:</strong> ${sample.dtEmissao}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Title Banner -->
+                    <div class="border-y-2 border-gray-400 text-center py-1.5 my-3 font-extrabold text-sm text-brand-700 tracking-wider uppercase">
+                        Relatório de Análise: Bromatológica
+                    </div>
+
+                    <!-- Sample Identifiers -->
+                    <div class="grid grid-cols-2 gap-4 border border-gray-400 rounded-lg p-2.5 mb-3 bg-gray-50/50">
+                        <div><span class="font-bold text-gray-600 uppercase text-[9px] block">NÚMERO DE LABORATÓRIO</span> <span class="text-[11px] font-bold text-gray-900">${sample.laborId}</span></div>
+                        <div><span class="font-bold text-gray-600 uppercase text-[9px] block">IDENTIFICAÇÃO DA AMOSTRA</span> <span class="text-[11px] font-bold text-gray-900">${sample.identificacao}</span></div>
+                    </div>
+
+                    <!-- 1. RESULTADOS ANALÍTICOS (%) -->
+                    <div class="bg-brand-600 text-white text-[9.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">
+                        Resultados Analíticos (%)
+                    </div>
+                    <table class="w-full text-[10px] table-border text-center bg-white mb-3">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700 font-bold text-[8.5px] uppercase">
+                                <th class="py-1 text-left px-3 w-1/2">Parâmetro</th>
+                                <th class="py-1 w-1/4">Sigla</th>
+                                <th class="py-1 w-1/4">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">PROTEÍNA BRUTA</td>
+                                <td class="py-1 font-medium text-gray-600">PB</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.PB)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">UMIDADE</td>
+                                <td class="py-1 font-medium text-gray-600">UM</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${umidShow}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">MATÉRIA SECA</td>
+                                <td class="py-1 font-medium text-gray-600">MS</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${matSecaShow}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">FIBRA BRUTA</td>
+                                <td class="py-1 font-medium text-gray-600">FB</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.FB)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">EXTRATO ETÉREO</td>
+                                <td class="py-1 font-medium text-gray-600">EE</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.EE)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">CINZAS (MATÉRIA MINERAL)</td>
+                                <td class="py-1 font-medium text-gray-600">MM</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.MM)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">CÁLCIO</td>
+                                <td class="py-1 font-medium text-gray-600">Ca</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.Ca)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">FÓSFORO</td>
+                                <td class="py-1 font-medium text-gray-600">P</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.P)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">NUTRIENTES DIGESTÍVEIS TOTAIS</td>
+                                <td class="py-1 font-medium text-gray-600">NDT</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.NDT)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">EXTRATO NÃO NITROGENADO</td>
+                                <td class="py-1 font-medium text-gray-600">ENN</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.ENN)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- 2. DETERMINAÇÕES ESPECIAIS (%) -->
+                    <div class="bg-brand-600 text-white text-[9.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">
+                        Determinações Especiais (%)
+                    </div>
+                    <table class="w-full text-[10px] table-border text-center bg-white mb-3">
+                        <tbody>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700 w-1/2">FIBRA EM DETERGENTE NEUTRO</td>
+                                <td class="py-1 font-medium text-gray-600 w-1/8">FDN</td>
+                                <td class="py-1 font-medium text-gray-600 w-1/8">%</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6 w-1/4">${getVal(sample.teores.FDN)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 text-left px-3 font-semibold text-gray-700">FIBRA EM DETERGENTE ÁCIDO</td>
+                                <td class="py-1 font-medium text-gray-600">FDA</td>
+                                <td class="py-1 font-medium text-gray-600">%</td>
+                                <td class="py-1 font-bold text-gray-900 text-right pr-6">${getVal(sample.teores.FDA)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- 3. DETERMINAÇÕES OPCIONAIS -->
+                    <div class="bg-brand-600 text-white text-[9.5px] font-bold text-center py-0.5 rounded-t-md uppercase tracking-wider">
+                        Determinações Opcionais
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mb-3">
+                        <!-- Left Table (%) -->
+                        <div>
+                            <table class="w-full text-[9px] table-border text-center bg-white">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-700 font-bold uppercase">
+                                        <th class="py-1 text-left px-2 w-1/2">Parâmetro</th>
+                                        <th class="py-1 w-1/4">Sigla</th>
+                                        <th class="py-1 w-1/4">%</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">SOLUB. EM ÁC. CÍTRICO 2%</td>
+                                        <td class="py-0.8 font-medium text-gray-600">-</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.solubilidade)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">NITROGÊNIO NÃO PROTEICO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">NNP</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.NNP)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">POTÁSSIO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">K</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.K)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">SÓDIO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Na</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Na)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">ENXOFRE</td>
+                                        <td class="py-0.8 font-medium text-gray-600">S</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.S)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">MAGNÉSIO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Mg</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Mg)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">pH</td>
+                                        <td class="py-0.8 font-medium text-gray-600">-</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.pH)}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Right Table (ppm) -->
+                        <div>
+                            <table class="w-full text-[9px] table-border text-center bg-white">
+                                <thead>
+                                    <tr class="bg-gray-100 text-gray-700 font-bold uppercase">
+                                        <th class="py-1 text-left px-2 w-1/2">Parâmetro</th>
+                                        <th class="py-1 w-1/4">Sigla</th>
+                                        <th class="py-1 w-1/4">ppm</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">BORO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">B</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.B)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">COBRE</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Cu</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Cu)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">FERRO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Fe</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Fe)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">MANGANÊS</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Mn</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Mn)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">ZINCO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Zn</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Zn)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium">COBALTO</td>
+                                        <td class="py-0.8 font-medium text-gray-600">Co</td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3">${getVal(sample.teores.Co)}</td>
+                                    </tr>
+                                    <!-- Empty Row for height balance -->
+                                    <tr class="h-[19px]">
+                                        <td class="py-0.8 text-left px-2 text-gray-700 font-medium"></td>
+                                        <td class="py-0.8 font-medium text-gray-600"></td>
+                                        <td class="py-0.8 font-bold text-gray-900 text-right pr-3"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Formulas and references -->
+                    <div class="border border-gray-300 rounded-lg p-2.5 bg-gray-50 text-[8.5px] leading-relaxed text-gray-600 mb-2 mt-4">
+                        <div class="grid grid-cols-2 gap-4 border-b border-gray-200 pb-1.5 mb-1.5 font-medium">
+                            <div>
+                                <div>MATÉRIA SECA = 100 - UMIDADE</div>
+                                <div>PROTEÍNA BRUTA = NIT. TOTAL x 6,25</div>
+                            </div>
+                            <div>
+                                <div>NDT = (PDT + FD + EED + ENND) onde:</div>
+                                <div class="pl-2 text-[7.5px]">PDT: Proteina Digestiva | FD: Fibra Digestiva | EED: Extrato Etéreo Digestivo</div>
+                            </div>
+                        </div>
+                        <div class="text-[7.5px] leading-normal space-y-0.5">
+                            <div>* Os Coeficientes de Digestibilidade são obtidos em tabelas e dependem do tipo de alimento.</div>
+                            <div>*** - Não Solicitado</div>
+                            <div class="font-bold text-gray-700 mt-1 uppercase text-[8px] flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-exclamation text-amber-500"></i>
+                                Obs: O Laboratório Solo & Companhia não é responsável pela coleta. Amostras ficam arquivadas por até 30 dias.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Signature Area (glued to bottom) -->
+                    <div class="absolute bottom-6 left-[15mm] right-[15mm] flex flex-col items-center justify-center border-t border-gray-100 pt-3">
+                        <img src="img/assinatura.png" alt="Assinatura" style="height: 30px; width: auto; max-width: 100px;" class="mb-1 select-none">
+                        <div class="text-[10px] font-extrabold text-gray-900 leading-none">${appData.signature.name}</div>
+                        <div class="text-[8px] text-gray-500 font-semibold mt-0.5">${appData.signature.title}</div>
+                        <div class="text-[8px] text-gray-400 font-semibold leading-none mt-0.2">${appData.signature.crea}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Tab selection change population
+        function setupEditSelectDropdown() {
+            const select = document.getElementById('edit-sample-select');
+            select.innerHTML = '';
+            
+            const samples = appData.orders[appData.activeOrderId] || [];
+            samples.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.laborId;
+                opt.textContent = `${s.identificacao} (Lab: ${s.laborId})`;
+                opt.selected = (s.laborId === appData.activeSampleId);
+                select.appendChild(opt);
+            });
+
+            populateFieldsForSelectedSample();
+        }
+
+        function populateFieldsForSelectedSample() {
+            const select = document.getElementById('edit-sample-select');
+            if (!select.value) return;
+
+            appData.activeSampleId = select.value;
+            const sample = appData.samples[appData.activeSampleId];
+            if (!sample) return;
+
+            // Fill identification fields
+            document.getElementById('edit-laborId').value = sample.laborId;
+            document.getElementById('edit-identificacao').value = sample.identificacao;
+            document.getElementById('edit-cliente').value = sample.cliente;
+            document.getElementById('edit-propriedade').value = sample.propriedade;
+            document.getElementById('edit-municipio').value = sample.municipio;
+            document.getElementById('edit-estado').value = sample.estado;
+            document.getElementById('edit-remetente').value = sample.remetente;
+            document.getElementById('edit-pedidoId').value = sample.pedidoId;
+            document.getElementById('edit-dtEntrada').value = sample.dtEntrada;
+            document.getElementById('edit-dtEmissao').value = sample.dtEmissao;
+
+            // Fill parameter fields
+            const fields = [
+                "PB", "UM", "MS", "FB", "EE", "MM", "Ca", "P", "NDT", "ENN",
+                "FDN", "FDA", "solubilidade", "NNP", "K", "Na", "S", "Mg", "pH",
+                "B", "Cu", "Fe", "Mn", "Zn", "Co"
+            ];
+            fields.forEach(f => {
+                document.getElementById(`edit-${f}`).value = sample.teores[f] || '';
+            });
+
+            // Update preview
+            const reportHTML = renderReportHTML(sample);
+            document.getElementById('single-report-preview').innerHTML = reportHTML;
+        }
+
+        // Live update model from form edits
+        function updateSampleFromForm() {
+            if (!appData.activeSampleId) return;
+            const sample = appData.samples[appData.activeSampleId];
+            if (!sample) return;
+
+            const oldLaborId = sample.laborId;
+            const newLaborId = document.getElementById('edit-laborId').value.trim();
+
+            // Check if laborId changed
+            if (newLaborId && newLaborId !== oldLaborId) {
+                // rename in appData
+                appData.samples[newLaborId] = sample;
+                delete appData.samples[oldLaborId];
+                sample.laborId = newLaborId;
+                appData.activeSampleId = newLaborId;
+
+                // rename in selected state
+                if (appData.selectedSamples[oldLaborId]) {
+                    appData.selectedSamples[newLaborId] = true;
+                    delete appData.selectedSamples[oldLaborId];
+                }
+
+                // update select dropdown option text without rebuild
+                const select = document.getElementById('edit-sample-select');
+                for (let i = 0; i < select.options.length; i++) {
+                    if (select.options[i].value === oldLaborId) {
+                        select.options[i].value = newLaborId;
+                        select.options[i].textContent = `${sample.identificacao} (Lab: ${newLaborId})`;
+                    }
+                }
+            }
+
+            // Update details
+            sample.identificacao = document.getElementById('edit-identificacao').value;
+            sample.cliente = document.getElementById('edit-cliente').value;
+            sample.propriedade = document.getElementById('edit-propriedade').value;
+            sample.municipio = document.getElementById('edit-municipio').value;
+            sample.estado = document.getElementById('edit-estado').value;
+            sample.remetente = document.getElementById('edit-remetente').value;
+            sample.pedidoId = document.getElementById('edit-pedidoId').value;
+            sample.dtEntrada = document.getElementById('edit-dtEntrada').value;
+            sample.dtEmissao = document.getElementById('edit-dtEmissao').value;
+
+            // Update values
+            const fields = [
+                "PB", "UM", "MS", "FB", "EE", "MM", "Ca", "P", "NDT", "ENN",
+                "FDN", "FDA", "solubilidade", "NNP", "K", "Na", "S", "Mg", "pH",
+                "B", "Cu", "Fe", "Mn", "Zn", "Co"
+            ];
+            fields.forEach(f => {
+                sample.teores[f] = document.getElementById(`edit-${f}`).value;
+            });
+
+            // Update preview and list
+            const reportHTML = renderReportHTML(sample);
+            document.getElementById('single-report-preview').innerHTML = reportHTML;
+            
+            renderOrdersList();
+            updateActionBar();
+        }
+
+        // Add manual sample to currently active order
+        function addNewSampleToActiveOrder() {
+            if (!appData.activeOrderId) return;
+            const orderId = appData.activeOrderId;
+            const baseSample = appData.orders[orderId][0];
+
+            const newLaborId = "NOVO-" + Math.floor(Math.random() * 1000);
+            const newSample = {
+                laborId: newLaborId,
+                cliente: baseSample.cliente,
+                propriedade: baseSample.propriedade,
+                municipio: baseSample.municipio,
+                estado: baseSample.estado,
+                remetente: baseSample.remetente,
+                identificacao: "Nova Amostra",
+                dtEntrada: baseSample.dtEntrada,
+                dtEmissao: baseSample.dtEmissao,
+                pedidoId: orderId,
+                teores: {
+                    PB: '***', UM: '***', MS: '***', FB: '***', EE: '***',
+                    MM: '***', Ca: '***', P: '***', NDT: '***', ENN: '***',
+                    FDN: '***', FDA: '***', solubilidade: '***', NNP: '***',
+                    K: '***', Na: '***', S: '***', Mg: '***', pH: '***',
+                    B: '***', Cu: '***', Fe: '***', Mn: '***', Zn: '***', Co: '***'
+                }
+            };
+
+            appData.samples[newLaborId] = newSample;
+            appData.orders[orderId].push(newSample);
+
+            renderOrdersList();
+            setActiveSample(newLaborId);
+        }
+
+        // Create a completely new manual order
+        function createNewManualOrder() {
+            const orderId = "MAN-" + Math.floor(1000 + Math.random() * 9000);
+            const newLaborId = "LAB-" + Math.floor(1000 + Math.random() * 9000);
+
+            const newSample = {
+                laborId: newLaborId,
+                cliente: "CLIENTE MANUAL",
+                propriedade: "FAZENDA EXEMPLO",
+                municipio: "MUNICÍPIO",
+                estado: "GO",
+                remetente: "PARTICULAR",
+                identificacao: "Amostra 1",
+                dtEntrada: new Date().toLocaleDateString('pt-BR'),
+                dtEmissao: new Date().toLocaleDateString('pt-BR'),
+                pedidoId: orderId,
+                teores: {
+                    PB: '***', UM: '***', MS: '***', FB: '***', EE: '***',
+                    MM: '***', Ca: '***', P: '***', NDT: '***', ENN: '***',
+                    FDN: '***', FDA: '***', solubilidade: '***', NNP: '***',
+                    K: '***', Na: '***', S: '***', Mg: '***', pH: '***',
+                    B: '***', Cu: '***', Fe: '***', Mn: '***', Zn: '***', Co: '***'
+                }
+            };
+
+            appData.samples[newLaborId] = newSample;
+            appData.orders[orderId] = [newSample];
+
+            renderDropZoneUploaded("Pedido Manual Criado");
+            renderOrdersList();
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+
+            setActiveSample(newLaborId);
+        }
+
+        // Delete active sample
+        function deleteActiveSample() {
+            if (!appData.activeSampleId) return;
+            const laborId = appData.activeSampleId;
+            const orderId = appData.activeOrderId;
+
+            if (confirm(`Tem certeza de que deseja excluir a amostra Lab ${laborId}?`)) {
+                // remove from samples
+                delete appData.samples[laborId];
+                delete appData.selectedSamples[laborId];
+
+                // remove from order list
+                appData.orders[orderId] = appData.orders[orderId].filter(s => s.laborId !== laborId);
+
+                if (appData.orders[orderId].length === 0) {
+                    delete appData.orders[orderId];
+                    appData.activeOrderId = null;
+                }
+
+                appData.activeSampleId = null;
+
+                renderOrdersList();
+                updateActionBar();
+
+                // select another or reset
+                const remainingKeys = Object.keys(appData.samples);
+                if (remainingKeys.length > 0) {
+                    setActiveSample(remainingKeys[0]);
+                } else {
+                    resetUploadZone();
+                    switchSidebarTab('amostras');
+                }
+            }
+        }
+
+        // Print active previewed sample
+        function printSingleActiveSample() {
+            if (!appData.activeSampleId) return;
+            const sample = appData.samples[appData.activeSampleId];
+            
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = renderReportHTML(sample);
+            
+            window.print();
+        }
+
+        // Print batch/merged reports
+        function printSelected() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            if (selectedIds.length === 0) {
+                alert('Selecione pelo menos uma amostra para impressão!');
+                return;
+            }
+
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = '';
+
+            selectedIds.forEach(laborId => {
+                const sample = appData.samples[laborId];
+                if (sample) {
+                    printArea.innerHTML += renderReportHTML(sample);
+                }
+            });
+
+            window.print();
+        }
+
+        // Direct PDF download using html2pdf.js
+        function downloadSelectedPDF() {
+            const selectedIds = Object.keys(appData.selectedSamples).filter(id => appData.selectedSamples[id]);
+            if (selectedIds.length === 0) {
+                alert('Selecione pelo menos uma amostra para gerar o PDF!');
+                return;
+            }
+
+            const element = document.createElement('div');
+            element.className = 'bg-white text-black';
+            selectedIds.forEach(laborId => {
+                const sample = appData.samples[laborId];
+                if (sample) {
+                    element.innerHTML += renderReportHTML(sample);
+                }
+            });
+
+            element.style.position = 'absolute';
+            element.style.left = '-9999px';
+            element.style.top = '0';
+            element.style.width = '210mm';
+            document.body.appendChild(element);
+
+            const opt = {
+                margin:       0,
+                filename:     `laudos_bromatologicos_pedido_${appData.activeOrderId || 'selecao'}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.removeChild(element);
+            }).catch(err => {
+                console.error("Erro na geração de PDF consolidado: ", err);
+                alert("Erro ao gerar PDF: " + err.message);
+                document.body.removeChild(element);
+            });
+        }
+
+        // Direct download for a single active sample
+        function downloadSingleActiveSamplePDF() {
+            if (!appData.activeSampleId) return;
+            const sample = appData.samples[appData.activeSampleId];
+            
+            const element = document.createElement('div');
+            element.className = 'bg-white text-black';
+            element.innerHTML = renderReportHTML(sample);
+
+            element.style.position = 'absolute';
+            element.style.left = '-9999px';
+            element.style.top = '0';
+            element.style.width = '210mm';
+            document.body.appendChild(element);
+
+            const opt = {
+                margin:       0,
+                filename:     `laudo_bromatologico_${sample.laborId}_${sample.identificacao.replace(/[\/\\?%*:|"<>\s]/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.removeChild(element);
+            }).catch(err => {
+                console.error("Erro na geração de PDF individual: ", err);
+                alert("Erro ao gerar PDF: " + err.message);
+                document.body.removeChild(element);
+            });
+        }
+
+        // Generate and download Excel Template dynamically
+        function downloadExcelTemplate() {
+            try {
+                const wb = XLSX.utils.book_new();
+                
+                // Tab 1: DADOS DO PEDIDO
+                const dadosPedidoHeaders = [
+                    ["Nº LABOR", "INTERESSADO", "PROPRIEDADE", "MUNICÍPIO", "ESTADO", "REMETENTE", "IDENTIFICACAO", "DT. ENTRADA", "DT. EMISSÃO", "PEDIDO"],
+                    ["AMOSTRA 1", "CLIENTE EXEMPLO", "FAZENDA EXEMPLO", "CIDADE EXEMPLO", "GO", "PARTICULAR", "CIA 18001", "26/02/2024", "29/02/2024", "45348"]
+                ];
+                const wsDados = XLSX.utils.aoa_to_sheet(dadosPedidoHeaders);
+                XLSX.utils.book_append_sheet(wb, wsDados, "DADOS DO PEDIDO");
+                
+                // Tab 2: VAL. TEORES
+                const valTeoresHeaders = [
+                    ["Nº LABOR", "PB", "UM", "MS", "FB", "EE", "MM", "Ca", "P", "NDT", "ENN", "FDN", "FDA", "SOLUBILIDADE_ACIDO_CITRICO", "NNP", "K", "Na", "S", "Mg", "pH", "B", "Cu", "Fe", "Mn", "Zn", "Co"],
+                    ["AMOSTRA 1", 20, 10, 5, 3, 2, 10, 10, 7, 30, 3, 10, 15, "***", "***", "***", "***", "***", "***", "***", "***", "***", "***", "***", "***", "***"]
+                ];
+                const wsTeores = XLSX.utils.aoa_to_sheet(valTeoresHeaders);
+                XLSX.utils.book_append_sheet(wb, wsTeores, "VAL. TEORES");
+                
+                XLSX.writeFile(wb, "Template_Laudos_Bromatologia.xlsx");
+            } catch (err) {
+                alert("Erro ao baixar planilha modelo: " + err.message);
+            }
+        }
+
+        // Demo Data Loading
+        function loadDemoData() {
+            const demoSample = {
+                laborId: "AMOSTRA 1",
+                cliente: "CLIENTE EXEMPLO",
+                propriedade: "FAZENDA EXEMPLO",
+                municipio: "CIDADE EXEMPLO",
+                estado: "GO",
+                remetente: "PARTICULAR",
+                identificacao: "CIA 18001",
+                dtEntrada: "26/02/2024",
+                dtEmissao: "29/02/2024",
+                pedidoId: "45348",
+                teores: {
+                    PB: 20, UM: 10, MS: 5, FB: 3, EE: 2,
+                    MM: 10, Ca: 10, P: 7, NDT: 30, ENN: 3,
+                    FDN: 10, FDA: 15, solubilidade: "***", NNP: "***",
+                    K: "***", Na: "***", S: "***", Mg: "***", pH: "***",
+                    B: "***", Cu: "***", Fe: "***", Mn: "***", Zn: "***", Co: "***"
+                }
+            };
+
+            appData.samples = { "AMOSTRA 1": demoSample };
+            appData.orders = { "45348": [demoSample] };
+            appData.selectedSamples = {};
+
+            renderDropZoneUploaded("Dados Demo Carregados");
+            renderOrdersList();
+            
+            document.getElementById('list-empty-state').classList.add('hidden');
+            document.getElementById('orders-list').classList.remove('hidden');
+
+            setActiveSample("AMOSTRA 1");
+        }
+    </script>
+</body>
+</html>
