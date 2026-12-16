@@ -14,6 +14,10 @@
     <script src="js/xlsx.full.min.js"></script>
     <!-- html2pdf.js for local PDF generation -->
     <script src="js/html2pdf.bundle.min.js"></script>
+    <!-- Supabase SDK & Hub Compartilhado -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="js/supabase_hub.js"></script>
 
     <style>
         body {
@@ -124,6 +128,12 @@
         </div>
         
         <div class="flex items-center gap-3">
+            <a href="index.html" class="bg-slate-900/60 hover:bg-slate-900 text-slate-200 border border-white/15 transition-all font-semibold text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" title="Voltar ao Hub Central">
+                <i class="fa-solid fa-arrow-left"></i> Hub
+            </a>
+            <button id="btn-archive-supabase" onclick="LaudoSupabase.archiveCurrent(this)" class="bg-emerald-600 hover:bg-emerald-500 transition-all font-bold text-xs text-white px-3.5 py-2 rounded-lg shadow-md border border-emerald-400/30 flex items-center gap-1.5" title="Emitir e arquivar PDF imutável + snapshot no Supabase">
+                <i class="fa-solid fa-cloud-arrow-up"></i> <span>Emitir &amp; Arquivar</span>
+            </button>
             <button onclick="loadDemoData()" class="bg-slate-800 hover:bg-slate-700 transition-all font-semibold text-xs text-slate-200 px-3.5 py-2 rounded-lg border border-slate-700 flex items-center gap-2">
                 <i class="fa-solid fa-wand-magic-sparkles text-emerald-450"></i> Carregar Dados Demo
             </button>
@@ -165,6 +175,24 @@
                     <button onclick="downloadExcelTemplate()" class="flex-1 bg-slate-800/60 hover:bg-slate-750 border border-slate-700/60 rounded py-1.5 text-[9px] font-bold text-slate-300 flex items-center justify-center gap-1">
                         <i class="fa-solid fa-file-excel text-emerald-500"></i> Baixar Planilha Modelo
                     </button>
+                </div>
+
+                <!-- Banco Online (Supabase / ERP) -->
+                <div class="mx-4 mb-3 p-3 border border-emerald-800/60 rounded-xl bg-emerald-950/30 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[9.5px] font-bold text-emerald-300 uppercase tracking-widest flex items-center gap-1.5">
+                            <i class="fa-solid fa-database"></i> Banco Online (ERP)
+                        </span>
+                        <span id="supabase-sync-status" class="text-[9.5px] font-semibold text-slate-400">Verificando...</span>
+                    </div>
+                    <button onclick="LaudoSupabase.loadFromDb()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10.5px] py-1.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5">
+                        <i id="db-sync-icon" class="fa-solid fa-cloud-arrow-down"></i>
+                        <span>Carregar Amostras do Banco</span>
+                    </button>
+                    <label class="flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer select-none">
+                        <input type="checkbox" id="chk-prioritize-erp" checked class="accent-emerald-500 rounded">
+                        <span>Priorizar cadastro do ERP ao importar</span>
+                    </label>
                 </div>
 
                 <!-- Search and Manual Addition -->
@@ -435,6 +463,9 @@
                     <span id="selected-summary-text" class="text-xs text-slate-300 font-medium">Nenhum laudo selecionado</span>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button onclick="SoloExcelExport.export('bromatologia', appData)" class="bg-emerald-700 hover:bg-emerald-600 transition-all font-semibold text-xs text-white px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md cursor-pointer" title="Baixar planilha Excel (.xlsx) com os resultados do pedido/amostras selecionadas">
+                        <i class="fa-solid fa-file-excel"></i> Baixar Excel
+                    </button>
                     <button onclick="downloadSelectedPDF()" class="bg-slate-850 hover:bg-slate-750 transition-all font-semibold text-xs text-slate-200 px-3.5 py-1.5 rounded-lg flex items-center gap-2 shadow-md border border-slate-700">
                         <i class="fa-solid fa-file-pdf text-red-500"></i> Baixar PDF
                     </button>
@@ -1569,5 +1600,8 @@
             setActiveSample("AMOSTRA 1");
         }
     </script>
+    <script src="js/excel_export.js"></script>
+    <script src="js/laudo_supabase_connector.js"></script>
+    <script>LaudoSupabase.init('bromatologia');</script>
 </body>
 </html>

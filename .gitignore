@@ -12,3 +12,16 @@ desktop.ini
 *_backup*.xlsx
 restored_*_original.txt
 IENm),IENm
+
+# Segredos locais e ambiente Python (NUNCA subir .env com service_role key!)
+.env
+**/.env
+__pycache__/
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Arquivos legados pesados e planilhas com dados reais de clientes (manter apenas local)
+arquivo_legado/
+templates_xlsx/RESULTADOS_CORROSAO_ATUALIZADO.xlsx

@@ -16,16 +16,20 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     if (typeof XLSX === 'undefined') {
-      document.write('<script src="Laudo Foliar/js/xlsx.full.min.js"><\/script>');
+      document.write('<script src="js/xlsx.full.min.js"><\/script>');
     }
   </script>
   <!-- html2pdf for Local Client-side PDF Generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script>
     if (typeof html2pdf === 'undefined') {
-      document.write('<script src="Laudo Foliar/js/html2pdf.bundle.min.js"><\/script>');
+      document.write('<script src="js/html2pdf.bundle.min.js"><\/script>');
     }
   </script>
+  <!-- Supabase SDK & Hub Compartilhado -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase_hub.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -257,6 +261,10 @@
     <!-- Topo da Aplicação -->
     <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-40 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
       <div class="flex items-center gap-3">
+        <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors" title="Voltar ao Hub Central">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Hub</span>
+        </a>
         <div class="w-9 h-9 rounded-lg bg-brand-700/80 border border-brand-500/30 flex items-center justify-center text-white shadow-sm overflow-hidden p-1">
           <img id="header-icon-img" src="" alt="Solo & Companhia" class="w-full h-full object-contain">
         </div>
@@ -312,6 +320,11 @@
           <span>Editar</span>
         </button>
 
+        <button id="btn-archive-supabase" onclick="LaudoSupabase.archiveCurrent(this)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer" title="Emitir e arquivar PDF imutável + snapshot no Supabase">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <span>Emitir &amp; Arquivar</span>
+        </button>
+
         <button onclick="downloadCurrentPDF()" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">
           <i class="fa-solid fa-file-pdf"></i>
           <span>PDF</span>
@@ -338,6 +351,24 @@
             </div>
             <p class="text-xs font-bold text-slate-200">Arraste a planilha de Pecíolo aqui</p>
             <p class="text-[10px] text-slate-400 mt-0.5">Suporta .xlsx, .xlsm ou .csv (DADOS DO PEDIDO + VAL. TEORES)</p>
+          </div>
+
+          <!-- Banco Online (Supabase / ERP) -->
+          <div class="mt-2.5 bg-emerald-950/40 border border-emerald-800/60 rounded-lg p-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[9.5px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
+                <i class="fa-solid fa-database"></i> Banco Online (ERP)
+              </span>
+              <span id="supabase-sync-status" class="text-[9.5px] font-semibold text-slate-400">Verificando...</span>
+            </div>
+            <button onclick="LaudoSupabase.loadFromDb()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white text-[10.5px] font-bold py-1.5 px-2.5 rounded flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              <i id="db-sync-icon" class="fa-solid fa-cloud-arrow-down"></i>
+              <span>Carregar Amostras do Banco</span>
+            </button>
+            <label class="flex items-center gap-1.5 text-[9.5px] text-slate-400 cursor-pointer select-none">
+              <input type="checkbox" id="chk-prioritize-erp" checked class="accent-emerald-500 rounded">
+              <span>Priorizar cadastro do ERP ao cruzar</span>
+            </label>
           </div>
 
           <!-- Sincronização Google Sheets -->
@@ -410,7 +441,10 @@
             <button onclick="selectAllVisibleSamples(false)" class="text-[11px] text-slate-400 hover:text-rose-400 hover:underline cursor-pointer">Desmarcar Todos</button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="SoloExcelExport.export('peciolo', appData)" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] px-3 py-1 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer" title="Baixar planilha Excel (.xlsx) com os resultados das amostras selecionadas">
+              <i class="fa-solid fa-file-excel"></i> Baixar Excel
+            </button>
             <button onclick="downloadSelectedPDF()" class="bg-rose-700/90 hover:bg-rose-600 text-white font-bold text-[11px] px-3 py-1 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer">
               <i class="fa-solid fa-file-pdf"></i> Salvar PDFs Selecionados
             </button>
@@ -1108,11 +1142,7 @@
         '4016': ['500'],
         '2091': ['1746']
       },
-      selectedSamples: {
-        '17100': true,
-        '500': true,
-        '1746': true
-      },
+      selectedSamples: {},
       activeSampleId: '17100',
       activeOrderId: '3991',
       signature: {
@@ -1376,20 +1406,17 @@
         priorityGridHTML = `<div class="text-[8px] text-gray-600 italic py-0.5">Monitoramento geral equilibrado (sem nutrientes prioritários específicos definidos para ${stage}).</div>`;
       } else {
         const isDensePriority = priorityItems.length >= 4;
-        const gridColsClass = priorityItems.length === 1 ? 'grid-cols-1'
-          : priorityItems.length === 2 ? 'grid-cols-2'
-          : priorityItems.length === 3 ? 'grid-cols-3'
-          : priorityItems.length === 4 ? 'grid-cols-4' : 'grid-cols-5';
-        priorityGridHTML = `<div class="grid ${gridColsClass} ${isDensePriority ? 'gap-1' : 'gap-1.5'}">` + priorityItems.map(p => `
-          <div class="bg-white border border-[#d1ebd9] rounded-lg ${isDensePriority ? 'px-1.5 py-0.5' : 'px-2 py-1'} flex flex-col justify-between gap-0.5 shadow-2xs min-w-0">
-            <div class="${isDensePriority ? 'text-[7.5px]' : 'text-[8px]'} font-bold text-gray-700 leading-tight truncate">
+        const gridColsStyle = `grid-template-columns: repeat(${Math.min(5, priorityItems.length)}, minmax(0, 1fr));`;
+        priorityGridHTML = `<div class="grid ${isDensePriority ? 'gap-1' : 'gap-1.5'}" style="${gridColsStyle}">` + priorityItems.map(p => `
+          <div class="bg-white border border-[#d1ebd9] rounded-lg ${isDensePriority ? 'px-2 py-1' : 'px-2.5 py-1.5'} flex flex-col justify-between gap-1 shadow-2xs min-w-0">
+            <div class="${isDensePriority ? 'text-[7.5px]' : 'text-[8.5px]'} font-bold text-gray-700 leading-tight truncate">
               ${p.name} (<span class="chem-expr text-brand-700">${p.exprHtml}</span>)
             </div>
             <div class="flex ${isDensePriority ? 'items-center justify-between gap-0.5' : 'flex-wrap items-center justify-between gap-1'}">
-              <div class="${isDensePriority ? 'text-[9px]' : 'text-[10px]'} font-extrabold text-brand-800 tabular-nums leading-none whitespace-nowrap">
+              <div class="${isDensePriority ? 'text-[9.5px]' : 'text-[10.5px]'} font-extrabold text-brand-800 tabular-nums leading-none whitespace-nowrap">
                 ${p.formatted}${p.unit ? ` <span class="text-[6.5px] font-normal text-gray-500">${p.unit}</span>` : ''}
               </div>
-              <span class="px-1 py-0.5 rounded ${isDensePriority ? 'text-[6px]' : 'text-[6.5px]'} font-bold whitespace-nowrap shrink-0 ${p.badgeClass}">
+              <span class="px-1.5 py-0.5 rounded ${isDensePriority ? 'text-[6.5px]' : 'text-[7px]'} font-bold whitespace-nowrap shrink-0 ${p.badgeClass}">
                 ${p.label}
               </span>
             </div>
@@ -1412,12 +1439,8 @@
           </div>
         `;
       } else {
-        const colsClass = timelineItems.length >= 7 ? 'grid-cols-7'
-          : timelineItems.length === 6 ? 'grid-cols-6'
-          : timelineItems.length === 5 ? 'grid-cols-5'
-          : timelineItems.length === 4 ? 'grid-cols-4'
-          : timelineItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2';
-        timelineHTML = `<div class="grid ${colsClass} gap-1.5">` + timelineItems.map((st, idx) => {
+        const timelineCols = Math.max(2, Math.min(7, timelineItems.length));
+        timelineHTML = `<div class="grid gap-1.5" style="grid-template-columns: repeat(${timelineCols}, minmax(0, 1fr));">` + timelineItems.map((st, idx) => {
           const isCurrent = idx === activeIdx;
           const isPast = activeIdx !== -1 && idx < activeIdx;
           let boxClasses = 'bg-gray-100 text-gray-500 border-gray-200';
@@ -1434,18 +1457,104 @@
         }).join('') + `</div>`;
       }
 
+      // Notas Técnicas por Estádio da Soja (Nutrientes mais demandados em cada estádio)
+      const SOJA_STAGE_TECH_NOTES = [
+        {
+          stageRange: 'VE a V4',
+          fase: '1 · Construção do estoque',
+          nutrientes: 'P, Mo, Co',
+          porque: 'Pouca massa e demanda total baixa, mas é quando se formam raiz e nódulos. Mo e Co são a base da fixação de N.',
+          vigiar: 'Fósforo baixo aqui limita raiz e nodulação pelo resto do ciclo.',
+          tokens: ['ve', 'vc', 'v1', 'v2', 'v3', 'v4', 've a v4', 've-v4']
+        },
+        {
+          stageRange: 'V5 a R1',
+          fase: '1 · Construção do estoque',
+          nutrientes: 'K, Fe, Mn, N',
+          porque: 'O potássio entra cedo: perto de três quartos do K e do Fe são absorvidos antes do enchimento. O N começa a ser guardado na haste e no pecíolo.',
+          vigiar: 'K e Mn subindo a cada coleta. K parado nesta fase é o alerta mais importante.',
+          tokens: ['v5', 'v6', 'v7', 'v8', 'v9', 'v10', 'v', 'v4 a v6', 'v4-v6', 'r1', 'v5 a r1', 'v5-r1']
+        },
+        {
+          stageRange: 'R2 a R3',
+          fase: '2 · Janela diagnóstica',
+          nutrientes: 'K, Ca, Fe, Cu, B',
+          porque: 'Pico de velocidade do K, do Ca e do Cu (R3) e do Fe (R2). Florada e pegamento de vagens dependem de Ca e B. A folha atinge sua maior taxa de acúmulo em R2 a R3.',
+          vigiar: 'Última janela com boa chance de resposta. Qualquer nutriente abaixo da faixa aqui pede correção imediata.',
+          tokens: ['r2', 'r3', 'r1 a r2', 'r1-r2', 'r2 a r3', 'r2-r3']
+        },
+        {
+          stageRange: 'R4 a R5.1',
+          fase: '3 · Pico de estoque',
+          nutrientes: 'N, P, S, Mg, Zn, Mn, B',
+          porque: 'Maior velocidade de absorção da safra para a maioria dos nutrientes (R4). A planta chega ao ponto de maior reserva na haste e no pecíolo.',
+          vigiar: 'A melhor fotografia da reserva que vai encher o grão. N e S baixos limitam proteína.',
+          tokens: ['r4', 'r5', 'r5.1', 'r3 a r4', 'r3-r4', 'r4 a r5.1', 'r4-r5.1']
+        },
+        {
+          stageRange: 'R5.2 a R6',
+          fase: '4 · Remobilização',
+          nutrientes: 'N, P, Zn, S',
+          porque: 'Perto de metade do N e do P ainda entra no enchimento; cerca de 40% do Zn entra entre R5 e R6. O K quase para de entrar.',
+          vigiar: 'Queda dos teores é esperada. O que importa é o ritmo da queda.',
+          tokens: ['r5.2', 'r5.3', 'r5.4', 'r5.5', 'r6', 'r5 a r6', 'r5-r6', 'r5.2 a r6', 'r5.2-r6']
+        },
+        {
+          stageRange: 'R7 a R8',
+          fase: '4 · Remobilização',
+          nutrientes: '(absorção termina)',
+          porque: 'A planta transfere para o grão o que guardou: N, P, S e Cu são os mais remobilizados.',
+          vigiar: '',
+          tokens: ['r7', 'r7.1', 'r7.2', 'r7.3', 'r8', 'r7 a r8', 'r7-r8']
+        }
+      ];
+
+      const isSojaCulture = resolved.cultureKey === 'soja' || normalizeKey(cultDisplay) === 'soja';
+      const normStageForNote = normalizeKey(stage.replace(/–/g, '-'));
+      let sojaTechNote = null;
+      if (isSojaCulture && normStageForNote && normStageForNote !== '***') {
+        sojaTechNote = SOJA_STAGE_TECH_NOTES.find(n => n.tokens.includes(normStageForNote)) || null;
+        if (!sojaTechNote && normStageForNote.includes('.')) {
+          const baseTok = normStageForNote.split('.')[0];
+          sojaTechNote = SOJA_STAGE_TECH_NOTES.find(n => n.tokens.includes(baseTok)) || null;
+        }
+      }
+
       // Descrição da Fase / Cultura
       let stageBoxTitle = '';
       let stageBoxDesc = '';
-      if (resolved.foundPhase && resolved.phaseObj) {
-        stageBoxTitle = `${cultDisplay} — ${resolved.stageUnitLabel} ${stage}` + (resolved.phaseObj.id !== stage ? ` (${resolved.phaseObj.id})` : '');
-        stageBoxDesc = resolved.phaseObj.description || `Avaliação nutricional do pecíolo referente à fase ${resolved.phaseObj.id} da cultura ${cultDisplay}.`;
-      } else if (resolved.foundCulture) {
-        stageBoxTitle = `${cultDisplay} — ${resolved.stageUnitLabel} ${stage}`;
-        stageBoxDesc = `Estádio/DAE "${stage}" sem faixa específica cadastrada para ${cultDisplay}. Ajuste a fase ou cadastre em "Culturas & Ref.".`;
+      let stageBoxHTML = '';
+      if (sojaTechNote) {
+        const vigiarHTML = sojaTechNote.vigiar
+          ? ` <strong class="text-brand-800">O que vigiar no laudo:</strong> ${sojaTechNote.vigiar}`
+          : '';
+        stageBoxHTML = `
+          <div class="bg-gray-50 border-l-4 border-brand-600 px-2.5 py-1.5 rounded-r text-[8px] text-gray-700 leading-snug space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <strong class="text-brand-800">${cultDisplay} — Estádio ${stage} (${sojaTechNote.stageRange} • ${sojaTechNote.fase})</strong>
+              <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-[#f4faf7] border border-[#b7e2c7] text-brand-800 font-bold text-[8px] leading-none shadow-2xs">Nutrientes que mais pesam: <strong class="ml-1 font-extrabold text-brand-900">${sojaTechNote.nutrientes}</strong></span>
+            </div>
+            <p>${sojaTechNote.porque}${vigiarHTML}</p>
+          </div>
+        `;
       } else {
-        stageBoxTitle = `${cultDisplay} (${stage})`;
-        stageBoxDesc = `Sem faixa de referência cadastrada para a cultura "${cultDisplay}". Os teores analíticos estão exibidos apenas para consulta quantitativa.`;
+        if (resolved.foundPhase && resolved.phaseObj) {
+          stageBoxTitle = `${cultDisplay} — ${resolved.stageUnitLabel} ${stage}` + (resolved.phaseObj.id !== stage ? ` (${resolved.phaseObj.id})` : '');
+          stageBoxDesc = resolved.phaseObj.description || `Avaliação nutricional do pecíolo referente à fase ${resolved.phaseObj.id} da cultura ${cultDisplay}.`;
+        } else if (resolved.foundCulture) {
+          stageBoxTitle = `${cultDisplay} — ${resolved.stageUnitLabel} ${stage}`;
+          stageBoxDesc = `Estádio/DAE "${stage}" sem faixa específica cadastrada para ${cultDisplay}. Ajuste a fase ou cadastre em "Culturas & Ref.".`;
+        } else {
+          stageBoxTitle = `${cultDisplay} (${stage})`;
+          stageBoxDesc = `Sem faixa de referência cadastrada para a cultura "${cultDisplay}". Os teores analíticos estão exibidos apenas para consulta quantitativa.`;
+        }
+        stageBoxHTML = `
+          <div class="bg-gray-50 border-l-4 border-brand-600 px-2.5 py-1 rounded-r text-[8px] text-gray-700 leading-snug">
+            <p>
+              <strong class="text-brand-800">${stageBoxTitle}:</strong> ${stageBoxDesc}
+            </p>
+          </div>
+        `;
       }
 
       // Nota de Atenção Agronômica (Automática ou Customizada)
@@ -1729,7 +1838,15 @@
                   </div>
                 </div>
                 <p class="text-[7.5px] text-gray-600 mt-0.5 pt-0.5 border-t border-gray-200 leading-tight">
-                  <strong class="text-gray-800">Nota Técnica:</strong> Resultados abaixo ou acima da referência indicam pontos de investigação. A importância agronômica depende do nutriente, do estádio, da intensidade do desvio e das condições da lavoura.
+                  <strong class="text-gray-800">Nota Técnica:</strong> Resultados acima ou abaixo da referência indicam pontos de investigação. A importância agronômica depende do nutriente, do estádio, da intensidade do desvio e das condições da lavoura.
+                </p>
+              </div>
+
+              <!-- Card: Por que a próxima coleta vale mais que esta? -->
+              <div class="mt-1 bg-[#f4faf7] border border-[#d1ebd9] rounded-lg px-2.5 py-1 flex items-start gap-2">
+                <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[8.5px] font-black flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-film"></i></span>
+                <p class="text-[7.5px] text-gray-700 leading-tight">
+                  <strong class="text-brand-800">Por que a próxima coleta vale mais que esta?</strong> Uma análise isolada é uma foto. Três ou quatro coletas viram um filme, e é no filme que a lavoura mostra se vai ou não entregar o potencial. O mesmo teor pode ser ótimo ou preocupante: depende se está subindo ou caindo, e em que fase.
                 </p>
               </div>
             </section>
@@ -1817,11 +1934,7 @@
                     </div>
 
                     <!-- Descrição do Estádio / DAE -->
-                    <div class="bg-gray-50 border-l-4 border-brand-600 px-2.5 py-1 rounded-r text-[8.5px] text-gray-700 leading-snug">
-                      <p>
-                        <strong class="text-brand-800">${stageBoxTitle}:</strong> ${stageBoxDesc}
-                      </p>
-                    </div>
+                    ${stageBoxHTML}
 
                     <!-- Alerta Agronômico -->
                     ${alertBoxHTML}
@@ -1860,7 +1973,7 @@
             </div>
 
             <div class="text-[6.5px] text-gray-400 text-center mt-0.5 leading-none">
-              *Fonte das referências: Tabelas Oficiais de Suficiência de Pecíolo por Cultura e Estádio/DAE (Solo &amp; Companhia). *** Sem referência cadastrada / NS = Não solicitado.
+              *Fonte das referências: Referências próprias banco de dados Solo &amp; Companhia. *** Sem referência cadastrada / NS = Não solicitado.
             </div>
           </footer>
 
@@ -2094,7 +2207,7 @@
 
       if (!appData.orders[pedido]) appData.orders[pedido] = [];
       appData.orders[pedido].push(laborId);
-      appData.selectedSamples[laborId] = true;
+      appData.selectedSamples[laborId] = false;
       setActiveSample(laborId);
       updateSelectedSummary();
       openEditModal();
@@ -2980,7 +3093,7 @@
 
         if (!newOrders[pedido]) newOrders[pedido] = [];
         newOrders[pedido].push(laborId);
-        newSelected[laborId] = true;
+        newSelected[laborId] = false;
       }
 
       const firstId = Object.keys(newSamples)[0];
@@ -3250,5 +3363,8 @@
       updateSelectedSummary();
     });
   </script>
+  <script src="js/excel_export.js"></script>
+  <script src="js/laudo_supabase_connector.js"></script>
+  <script>LaudoSupabase.init('peciolo');</script>
 </body>
 </html>

@@ -6,6 +6,10 @@
     <title>Laudo BioAS Embrapa - Laboratório Solo & Companhia</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase SDK & Hub Compartilhado -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="js/supabase_hub.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -205,6 +209,10 @@
 
             <!-- Global Action Buttons -->
             <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-archive-supabase" onclick="LaudoSupabase.archiveCurrent(this)" class="px-3 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm" title="Emitir e arquivar PDF imutável + snapshot no Supabase">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Emitir &amp; Arquivar</span>
+                </button>
                 <button onclick="document.getElementById('file-upload').click()" class="px-3 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm">
                     <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>
                     <span>Adicionar Arquivo(s)</span>
@@ -231,6 +239,24 @@
         <!-- Sidebar: Upload, Orders List, Navigation & Config (no-print) -->
         <aside class="no-print w-80 lg:w-[360px] flex-shrink-0 flex flex-col gap-4">
             
+            <!-- Banco Online (Supabase / ERP) -->
+            <div class="bg-emerald-950/30 border border-emerald-800/60 rounded-2xl p-3.5 shadow-xl flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-database"></i> Banco Online (ERP)
+                    </span>
+                    <span id="supabase-sync-status" class="text-[10px] font-semibold text-slate-400">Verificando...</span>
+                </div>
+                <button onclick="LaudoSupabase.loadFromDb()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-1.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5">
+                    <i id="db-sync-icon" class="fa-solid fa-cloud-arrow-down"></i>
+                    <span>Carregar Amostras do Banco</span>
+                </button>
+                <label class="flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer select-none">
+                    <input type="checkbox" id="chk-prioritize-erp" checked class="accent-emerald-500 rounded">
+                    <span>Priorizar cadastro do ERP ao importar arquivos</span>
+                </label>
+            </div>
+
             <!-- Drag & Drop Upload Zone -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
                 <div class="flex items-center justify-between mb-3">
@@ -874,7 +900,9 @@
                 if (!appData.orders[sampleOrderId]) {
                     appData.orders[sampleOrderId] = [];
                 }
-                appData.selectedOrders[sampleOrderId] = true;
+                if (appData.selectedOrders[sampleOrderId] === undefined) {
+                    appData.selectedOrders[sampleOrderId] = false;
+                }
 
                 const key = inc.sampleKey || extractSampleKey(inc.laborId);
                 
@@ -1012,7 +1040,7 @@
                     };
 
                     appData.samples[newSample.laborId] = newSample;
-                    appData.selectedSamples[newSample.laborId] = true;
+                    appData.selectedSamples[newSample.laborId] = false;
                     if (!appData.orders[sampleOrderId].some(s => s.laborId === newSample.laborId)) {
                         appData.orders[sampleOrderId].push(newSample);
                     }
@@ -1728,7 +1756,7 @@
                 // Build HTML for each sample inside accordion
                 let samplesRowsHTML = '';
                 samples.forEach(s => {
-                    const isSampleChecked = appData.selectedSamples[s.laborId] !== false ? 'checked' : '';
+                    const isSampleChecked = appData.selectedSamples[s.laborId] === true ? 'checked' : '';
                     const iqsFert = (s.teores && s.teores.iqs_fertbio !== 'NS' && s.teores.iqs_fertbio !== undefined) ? getFormat(s.teores.iqs_fertbio) : '-';
                     const aril = (s.teores && s.teores.arilsulfatase !== 'NS' && s.teores.arilsulfatase !== undefined) ? getFormat(s.teores.arilsulfatase, 0) : '-';
                     const beta = (s.teores && s.teores.betaglicosidase !== 'NS' && s.teores.betaglicosidase !== undefined) ? getFormat(s.teores.betaglicosidase, 0) : '-';
@@ -1918,7 +1946,7 @@
             let totalSelectedSamples = 0;
             selectedOrderKeys.forEach(k => {
                 const samples = appData.orders[k] || [];
-                const selectedInOrder = samples.filter(s => appData.selectedSamples[s.laborId] !== false);
+                const selectedInOrder = samples.filter(s => appData.selectedSamples[s.laborId] === true);
                 totalSelectedSamples += selectedInOrder.length;
             });
 
@@ -2873,7 +2901,9 @@
                 const wb = XLSX.utils.book_new();
 
                 const cleanVal = (v) => {
-                    if (v === undefined || v === null || v === 'NS' || v === '***') return '';
+                    if (v === undefined || v === null) return 'NS';
+                    const s = String(v).trim();
+                    if (!s || s.toUpperCase() === 'NS' || s === '***' || s === '-' || s === '—') return 'NS';
                     return v;
                 };
 
@@ -3029,14 +3059,6 @@
                 wsConsolidados['!cols'] = calcColWidths(consolidadosRows);
                 XLSX.utils.book_append_sheet(wb, wsConsolidados, 'AMOSTRAS CONSOLIDADAS');
 
-                const wsDados = XLSX.utils.aoa_to_sheet(dadosPedidoRows);
-                wsDados['!cols'] = calcColWidths(dadosPedidoRows);
-                XLSX.utils.book_append_sheet(wb, wsDados, 'DADOS DO PEDIDO');
-
-                const wsTeores = XLSX.utils.aoa_to_sheet(valTeoresRows);
-                wsTeores['!cols'] = calcColWidths(valTeoresRows);
-                XLSX.utils.book_append_sheet(wb, wsTeores, 'VAL. TEORES');
-
                 const filename = selectedOrderIds.length === 1
                     ? `laudo_bioas_pedido_${selectedOrderIds[0]}.xlsx`
                     : `laudos_bioas_lote_${selectedOrderIds.length}_pedidos_${allSelectedSamples.length}_amostras.xlsx`;
@@ -3162,8 +3184,8 @@
             
             appData.samples[laborId] = newSample;
             appData.orders[orderId] = [newSample];
-            appData.selectedOrders[orderId] = true;
-            appData.selectedSamples[laborId] = true;
+            appData.selectedOrders[orderId] = false;
+            appData.selectedSamples[laborId] = false;
             
             renderOrdersList();
             renderDropZoneStatus();
@@ -3467,12 +3489,12 @@
                 
                 const pedidoId = '4802';
                 appData.orders[pedidoId] = [];
-                appData.selectedOrders[pedidoId] = true;
+                appData.selectedOrders[pedidoId] = false;
                 
                 demoDataset.forEach(s => {
                     appData.samples[s.laborId] = s;
                     appData.orders[pedidoId].push(s);
-                    appData.selectedSamples[s.laborId] = true;
+                    appData.selectedSamples[s.laborId] = false;
                 });
                 
                 renderDropZoneStatus();
@@ -3493,5 +3515,7 @@
         });
 
     </script>
+    <script src="js/laudo_supabase_connector.js"></script>
+    <script>LaudoSupabase.init('bioas');</script>
 </body>
 </html>

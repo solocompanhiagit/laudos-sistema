@@ -10,6 +10,12 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <!-- SheetJS for Excel Parsing -->
     <script src="js/xlsx.full.min.js"></script>
+    <!-- html2pdf for PDF archiving -->
+    <script src="js/html2pdf.bundle.min.js"></script>
+    <!-- Supabase SDK & Hub Compartilhado -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="js/supabase_hub.js"></script>
 
     <style>
         /* CSS Variables for Clean Design */
@@ -1140,7 +1146,13 @@
             </div>
         </div>
         
-        <div class="header-buttons">
+        <div class="header-buttons" style="display:flex;align-items:center;gap:10px;">
+            <a href="index.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;background:rgba(15,23,42,0.55);color:#e2e8f0;border:1px solid rgba(255,255,255,0.18);font-size:12px;font-weight:600;text-decoration:none;" title="Voltar ao Hub Central">
+                <i class="fa-solid fa-arrow-left"></i> Hub
+            </a>
+            <button id="btn-archive-supabase" onclick="LaudoSupabase.archiveCurrent(this)" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:#059669;color:#ffffff;border:1px solid rgba(52,211,153,0.4);font-size:12px;font-weight:700;cursor:pointer;" title="Emitir e arquivar PDF imutável + snapshot no Supabase">
+                <i class="fa-solid fa-cloud-arrow-up"></i> <span>Emitir &amp; Arquivar</span>
+            </button>
             <button onclick="document.getElementById('file-upload').click()" class="btn-primary">
                 <i class="fa-solid fa-file-excel"></i> Importar Planilha
             </button>
@@ -1178,9 +1190,27 @@
                 </div>
 
                 <!-- Download Model Spreadsheet -->
-                <a href="Template_Sugestoes_Agricolas.xlsx" download class="btn-secondary">
+                <a href="templates/Template_Sugestoes_Agricolas.xlsx" download class="btn-secondary">
                     <i class="fa-solid fa-download"></i> Baixar Planilha Modelo
                 </a>
+
+                <!-- Banco Online (Supabase / ERP) -->
+                <div style="margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: rgba(6,78,59,0.28); border: 1px solid rgba(16,185,129,0.35); display: flex; flex-direction: column; gap: 8px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6ee7b7;display:flex;align-items:center;gap:5px;">
+                            <i class="fa-solid fa-database"></i> Banco Online (ERP)
+                        </span>
+                        <span id="supabase-sync-status" style="font-size:10px;font-weight:600;color:#94a3b8;">Verificando...</span>
+                    </div>
+                    <button type="button" onclick="LaudoSupabase.loadFromDb()" style="width:100%;background:#047857;color:#ffffff;border:none;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+                        <i id="db-sync-icon" class="fa-solid fa-cloud-arrow-down"></i>
+                        <span>Carregar Amostras do Banco</span>
+                    </button>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:10px;color:#94a3b8;cursor:pointer;">
+                        <input type="checkbox" id="chk-prioritize-erp" checked style="accent-color:#10b981;">
+                        <span>Priorizar cadastro do ERP ao cruzar</span>
+                    </label>
+                </div>
 
                 <!-- Google Planilhas Sync Panel -->
                 <div class="sync-panel">
@@ -1353,7 +1383,10 @@
                 <div class="action-summary">
                     <span id="selected-summary-text">Nenhum laudo selecionado</span>
                 </div>
-                <div class="action-buttons">
+                <div class="action-buttons" style="display:flex;gap:8px;align-items:center;">
+                    <button onclick="SoloExcelExport.export('sugestao', appData)" class="btn-primary" style="background:#047857;" title="Baixar planilha Excel (.xlsx) com as sugestões dos pedidos selecionados">
+                        <i class="fa-solid fa-file-excel"></i> Baixar Excel
+                    </button>
                     <button onclick="printSelected()" class="btn-primary">
                         <i class="fa-solid fa-print"></i> Imprimir Selecionados
                     </button>
@@ -2488,5 +2521,8 @@
             document.getElementById('print-area').innerHTML = '';
         });
     </script>
+    <script src="js/excel_export.js"></script>
+    <script src="js/laudo_supabase_connector.js"></script>
+    <script>LaudoSupabase.init('sugestao');</script>
 </body>
 </html>

@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solo &amp; Companhia — Sistema Unificado de Laudos</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f4faf7',
+              100: '#d1ebd9',
+              500: '#10b981',
+              600: '#008744',
+              700: '#005c2e',
+              800: '#0a4225',
+              900: '#042815'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Dependências: XLSX local + Supabase SDK v2 -->
+  <script src="js/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase_hub.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased">
+
+  <!-- =========================================================================
+       TELA DE LOGIN / ACESSO RESTRITO À EQUIPE DO LABORATÓRIO
+       ========================================================================= -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_rgba(0,135,68,0.18),_transparent_60%)]">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="h-1.5 bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500"></div>
+
+      <div class="p-7">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-sm">
+            <img src="img/icone_solo_e_cia.png" onerror="this.src='img/logo.png'" alt="Solo &amp; Companhia" class="w-full h-full object-contain">
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight text-white">SOLO &amp; COMPANHIA</h1>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-brand-500">Sistema Unificado de Laudos</p>
+          </div>
+        </div>
+
+        <!-- Alerta quando Supabase ainda não foi configurado -->
+        <div id="setup-notice" class="hidden mb-5 p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs space-y-2">
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-amber-100">Supabase ainda não configurado</p>
+              <p class="text-[11px] text-amber-200/80 mt-0.5">
+                Informe a URL e a Anon Key abaixo (ou preencha <code class="bg-slate-900 px-1 rounded">site/config.js</code>) para ativar o banco de dados e o login da equipe.
+              </p>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="toggleConfigPanel()" class="flex-1 bg-amber-600/30 hover:bg-amber-600/40 border border-amber-500/40 text-amber-100 font-bold py-1.5 px-2.5 rounded-lg text-[11px] cursor-pointer">
+              <i class="fa-solid fa-key mr-1"></i> Configurar Supabase
+            </button>
+            <button type="button" onclick="enterLocalMode()" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold py-1.5 px-2.5 rounded-lg text-[11px] cursor-pointer">
+              <i class="fa-solid fa-laptop mr-1"></i> Abrir Modo Local
+            </button>
+          </div>
+        </div>
+
+        <!-- Painel colapsável de configuração rápida Supabase -->
+        <div id="quick-config-panel" class="hidden mb-5 p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Conexão Supabase (teste rápido)</p>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Project URL</label>
+            <input id="cfg-url" type="url" placeholder="https://seuprojeto.supabase.co" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-500">
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Anon Public Key</label>
+            <input id="cfg-key" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-500">
+          </div>
+          <button type="button" onclick="saveQuickConfig()" class="w-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold py-2 rounded-lg cursor-pointer">
+            Salvar Conexão
+          </button>
+        </div>
+
+        <!-- Formulário de Login -->
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">E-mail do Laboratório</label>
+            <div class="relative">
+              <i class="fa-solid fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+              <input id="login-email" type="email" required autocomplete="email" placeholder="equipe@soloecia.com.br" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-brand-500">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Senha</label>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-brand-500">
+            </div>
+          </div>
+
+          <div id="login-error" class="hidden text-xs text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>
+
+          <button id="login-submit" type="submit" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm py-2.5 rounded-xl shadow-lg shadow-brand-900/40 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Entrar no Sistema</span>
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+          <span><i class="fa-solid fa-shield-halved text-brand-500 mr-1"></i> Acesso exclusivo à equipe</span>
+          <button type="button" onclick="toggleConfigPanel()" class="text-slate-400 hover:text-white underline cursor-pointer">Configurar banco</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       HUB PRINCIPAL DO SISTEMA (EXIBIDO APÓS LOGIN OU MODO LOCAL)
+       ========================================================================= -->
+  <div id="hub-app" class="hidden min-h-screen flex flex-col">
+
+    <!-- Topbar -->
+    <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-40 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-sm">
+          <img src="img/icone_solo_e_cia.png" onerror="this.src='img/logo.png'" alt="Solo &amp; Companhia" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white">SOLO &amp; COMPANHIA</h1>
+            <span id="env-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-brand-600/25 border border-brand-500/40 text-brand-100">
+              Online • Supabase
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Central de Emissão de Laudos &amp; Gestão de Amostras</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="text-right hidden sm:block">
+          <p id="user-email-display" class="text-xs font-semibold text-slate-200">Modo Local</p>
+          <p class="text-[10px] text-slate-400">Equipe do Laboratório</p>
+        </div>
+        <button onclick="handleLogout()" class="bg-slate-800 hover:bg-rose-900/60 border border-slate-700 hover:border-rose-500/50 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Sair</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex flex-col lg:flex-row">
+
+      <!-- Navegação Lateral -->
+      <aside class="w-full lg:w-64 bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 flex lg:flex-col gap-1.5 overflow-x-auto shrink-0">
+        <button data-tab="painel" onclick="switchTab('painel')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left whitespace-nowrap transition-colors cursor-pointer bg-brand-600 text-white">
+          <i class="fa-solid fa-grid-2 w-4 text-center"></i>
+          <span>Painel &amp; 10 Laudos</span>
+        </button>
+        <button data-tab="amostras" onclick="switchTab('amostras')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-vials w-4 text-center"></i>
+          <span>Amostras &amp; Pedidos</span>
+        </button>
+        <button data-tab="importar" onclick="switchTab('importar')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-file-import w-4 text-center"></i>
+          <span>Importar Planilha ERP</span>
+        </button>
+        <button data-tab="emitidos" onclick="switchTab('emitidos')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-box-archive w-4 text-center"></i>
+          <span>Laudos Arquivados</span>
+        </button>
+        <button data-tab="config" onclick="switchTab('config')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
+          <i class="fa-solid fa-sliders w-4 text-center"></i>
+          <span>Google Sheets &amp; Config</span>
+        </button>
+      </aside>
+
+      <!-- Conteúdo Principal -->
+      <main class="flex-1 p-5 lg:p-7 overflow-y-auto max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- Banner Modo Local -->
+        <div id="local-mode-banner" class="hidden p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/40 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-info text-amber-400"></i>
+            <span>Você está em <strong>Modo Local (sem banco)</strong>. Os 10 modelos HTML abrem normalmente; configure o Supabase na aba <strong>Google Sheets &amp; Config</strong> para ativar o banco de dados online e o arquivamento de PDFs.</span>
+          </div>
+          <button onclick="switchTab('config')" class="bg-amber-600/30 hover:bg-amber-600/40 border border-amber-500/40 text-amber-100 font-bold px-3 py-1.5 rounded-lg cursor-pointer">
+            Configurar agora
+          </button>
+        </div>
+
+        <!-- ===================================================================
+             ABA 1: PAINEL & OS 10 LAUDOS
+             =================================================================== -->
+        <section id="tab-painel" class="tab-section space-y-6">
+          <!-- KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Clientes</p>
+              <p id="stat-clientes" class="text-2xl font-extrabold text-white mt-1">—</p>
+              <p class="text-[11px] text-slate-500 mt-1">Produtores cadastrados</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pedidos</p>
+              <p id="stat-pedidos" class="text-2xl font-extrabold text-white mt-1">—</p>
+              <p class="text-[11px] text-slate-500 mt-1">Lotes de entrada</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Amostras Pendentes</p>
+              <p id="stat-pendentes" class="text-2xl font-extrabold text-amber-300 mt-1">—</p>
+              <p class="text-[11px] text-slate-500 mt-1">Aguardando emissão</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-brand-500">Laudos Arquivados</p>
+              <p id="stat-laudos" class="text-2xl font-extrabold text-emerald-400 mt-1">—</p>
+              <p class="text-[11px] text-slate-500 mt-1">PDFs + snapshots imutáveis</p>
+            </div>
+          </div>
+
+          <!-- Grid dos 10 Laudos -->
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-white">Modelos de Laudo do Laboratório</h2>
+                <p class="text-xs text-slate-400">Selecione o tipo de ensaio para emitir ou consultar. Os modelos marcados como <strong class="text-emerald-300">Integrado</strong> já conectam ao Supabase e arquivam PDFs imutáveis.</p>
+              </div>
+              <button onclick="switchTab('importar')" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-file-excel"></i> Importar Planilha do ERP
+              </button>
+            </div>
+
+            <div id="laudos-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              <!-- Renderizado via JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ABA 2: AMOSTRAS & PEDIDOS
+             =================================================================== -->
+        <section id="tab-amostras" class="tab-section hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Amostras &amp; Pedidos no Banco</h2>
+              <p class="text-xs text-slate-400">Cadastro mestre de clientes, fazendas e amostras (chave de cruzamento: <code class="bg-slate-800 px-1 rounded">Nº LAB</code>).</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openNewSampleModal()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-plus"></i> Nova Amostra
+              </button>
+              <button onclick="loadAmostrasTable()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-rotate"></i> Atualizar
+              </button>
+            </div>
+          </div>
+
+          <!-- Filtros -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap gap-2.5">
+            <div class="relative flex-1 min-w-[220px]">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+              <input id="filter-amostras-q" type="text" oninput="debouncedLoadAmostras()" placeholder="Buscar Nº LAB, pedido, produtor, fazenda, talhão ou cultura..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500">
+            </div>
+            <select id="filter-amostras-tipo" onchange="loadAmostrasTable()" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+              <option value="">Todos os tipos de laudo</option>
+            </select>
+            <select id="filter-amostras-status" onchange="loadAmostrasTable()" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+              <option value="">Todos os status</option>
+              <option value="recebida">Recebida</option>
+              <option value="em_analise">Em Análise</option>
+              <option value="conferida">Conferida</option>
+              <option value="emitida">Emitida</option>
+            </select>
+          </div>
+
+          <!-- Tabela -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-950/80 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="px-4 py-3">Nº LAB</th>
+                    <th class="px-4 py-3">Pedido</th>
+                    <th class="px-4 py-3">Cliente / Propriedade</th>
+                    <th class="px-4 py-3">Talhão / Cultura</th>
+                    <th class="px-4 py-3">Tipo de Laudo</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="amostras-tbody" class="divide-y divide-slate-800/80">
+                  <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">Nenhuma amostra carregada.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ABA 3: IMPORTAR PLANILHA DO ERP (.xlsx / .csv)
+             =================================================================== -->
+        <section id="tab-importar" class="tab-section hidden space-y-5">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Importar Clientes &amp; Amostras do ERP</h2>
+            <p class="text-xs text-slate-400">Suba a planilha <code class="bg-slate-800 px-1 rounded">.xlsx</code> ou <code class="bg-slate-800 px-1 rounded">.csv</code> exportada do sistema. Registros repetidos (<code class="bg-slate-800 px-1 rounded">Nº LAB</code> / <code class="bg-slate-800 px-1 rounded">Pedido</code>) são atualizados automaticamente sem duplicar.</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tipo de Laudo Padrão (quando não houver coluna na planilha)</label>
+                <select id="import-tipo-padrao" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500">
+                </select>
+              </div>
+              <div class="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                <i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i>
+                Aceita o próprio template de <code class="text-slate-200">DADOS DO PEDIDO</code> ou qualquer exportação do ERP contendo ao menos <strong class="text-slate-200">Nº LABOR</strong> e <strong class="text-slate-200">INTERESSADO / CLIENTE</strong>.
+              </div>
+            </div>
+
+            <div id="erp-dropzone" onclick="document.getElementById('erp-file-input').click()" class="border-2 border-dashed border-slate-700 hover:border-brand-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-950/60 hover:bg-slate-800/40 transition-all">
+              <div class="w-12 h-12 rounded-full bg-brand-600/20 text-brand-400 mx-auto mb-3 flex items-center justify-center">
+                <i class="fa-solid fa-file-excel text-xl"></i>
+              </div>
+              <p class="text-sm font-bold text-white">Clique ou arraste a planilha do ERP aqui</p>
+              <p class="text-xs text-slate-400 mt-1">Formatos aceitos: .xlsx, .xlsm, .xls ou .csv</p>
+              <input id="erp-file-input" type="file" accept=".xlsx,.xlsm,.xls,.csv" class="hidden" onchange="handleErpFileSelected(event)">
+            </div>
+
+            <!-- Pré-visualização antes de gravar -->
+            <div id="import-preview-box" class="hidden space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3">
+                <div class="text-xs">
+                  <span class="font-bold text-emerald-400" id="import-preview-count">0 registros</span>
+                  <span class="text-slate-400"> prontos para sincronizar (aba <code id="import-preview-sheet" class="text-slate-200"></code>)</span>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="cancelImportPreview()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">Limpar</button>
+                  <button id="btn-confirm-import" onclick="executeErpImport()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-4 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Gravar no Banco (Supabase)
+                  </button>
+                </div>
+              </div>
+
+              <div id="import-progress-wrap" class="hidden space-y-1.5">
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                  <div id="import-progress-bar" class="bg-brand-500 h-2 transition-all" style="width: 0%"></div>
+                </div>
+                <p id="import-progress-text" class="text-[11px] text-slate-400"></p>
+              </div>
+
+              <div class="overflow-x-auto border border-slate-800 rounded-xl max-h-72 overflow-y-auto">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead class="bg-slate-950 sticky top-0 text-[10px] uppercase text-slate-400">
+                    <tr>
+                      <th class="px-3 py-2">Nº LAB</th>
+                      <th class="px-3 py-2">Pedido</th>
+                      <th class="px-3 py-2">Cliente</th>
+                      <th class="px-3 py-2">Propriedade</th>
+                      <th class="px-3 py-2">Município/UF</th>
+                      <th class="px-3 py-2">Talhão</th>
+                      <th class="px-3 py-2">Cultura</th>
+                      <th class="px-3 py-2">Tipo</th>
+                    </tr>
+                  </thead>
+                  <tbody id="import-preview-tbody" class="divide-y divide-slate-800/70"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ABA 4: LAUDOS ARQUIVADOS (IMUTÁVEIS)
+             =================================================================== -->
+        <section id="tab-emitidos" class="tab-section hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Arquivo Imutável de Laudos Emitidos</h2>
+              <p class="text-xs text-slate-400">Cada emissão grava o snapshot dos cálculos, o PDF original no Storage privado e o hash SHA-256.</p>
+            </div>
+            <button onclick="loadEmitidosTable()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-rotate"></i> Atualizar
+            </button>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap gap-2.5">
+            <input id="filter-emitidos-q" type="text" oninput="debouncedLoadEmitidos()" placeholder="Buscar por Nº LAB, pedido ou e-mail do emissor..." class="flex-1 min-w-[220px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500">
+            <select id="filter-emitidos-tipo" onchange="loadEmitidosTable()" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+              <option value="">Todos os tipos</option>
+            </select>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-950/80 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="px-4 py-3">Nº LAB / Versão</th>
+                    <th class="px-4 py-3">Cliente / Fazenda</th>
+                    <th class="px-4 py-3">Tipo</th>
+                    <th class="px-4 py-3">Emitido em</th>
+                    <th class="px-4 py-3">Hash SHA-256</th>
+                    <th class="px-4 py-3 text-right">Documento</th>
+                  </tr>
+                </thead>
+                <tbody id="emitidos-tbody" class="divide-y divide-slate-800/80">
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhum laudo arquivado ainda.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ABA 5: GOOGLE SHEETS COMPARTILHADO & CONFIGURAÇÃO SUPABASE
+             =================================================================== -->
+        <section id="tab-config" class="tab-section hidden space-y-6">
+          <!-- Google Sheets URLs -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+                <i class="fa-brands fa-google-drive text-emerald-400"></i>
+                Planilhas Google das Bancadas (Compartilhadas com a Equipe)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Salve aqui o link da Planilha Google ou Web App de cada laudo — toda a equipe conectada passa a usar automaticamente a mesma fonte de resultados.</p>
+            </div>
+
+            <div id="sheets-config-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Configuração Supabase -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+                <i class="fa-solid fa-database text-brand-500"></i>
+                Conexão Supabase (Banco Online + Auth + Storage)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Para produção (Cloudflare Pages / Vercel), coloque estes dados em <code class="bg-slate-800 px-1 rounded">site/config.js</code>. Abaixo você pode salvar uma configuração local no navegador para testar agora.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Supabase Project URL</label>
+                <input id="tab-cfg-url" type="url" placeholder="https://seuprojeto.supabase.co" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500">
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Supabase Anon Key</label>
+                <input id="tab-cfg-key" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500">
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="saveTabConfig()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
+                Salvar e Reconectar
+              </button>
+              <button onclick="clearLocalOverride()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer">
+                Limpar Override Local
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: CADASTRAR NOVA AMOSTRA MANUAL -->
+  <div id="new-sample-modal" onclick="if(event.target===this) closeNewSampleModal()" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-vial-circle-check text-brand-500 mr-2"></i>Nova Amostra no Banco</h3>
+        <button onclick="closeNewSampleModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleCreateManualSample(event)" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Nº LAB *</label>
+          <input id="ms-lab" required type="text" placeholder="Ex: 13540" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nº Pedido *</label>
+          <input id="ms-pedido" required type="text" placeholder="Ex: 4210" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Tipo de Laudo *</label>
+          <select id="ms-tipo" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"></select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Cliente / Interessado *</label>
+          <input id="ms-cliente" required type="text" placeholder="Nome do produtor" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Propriedade / Fazenda</label>
+          <input id="ms-prop" type="text" placeholder="Fazenda..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-slate-400 mb-1">Município</label>
+            <input id="ms-mun" type="text" placeholder="Rio Verde" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">UF</label>
+            <input id="ms-uf" type="text" maxlength="2" placeholder="GO" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white uppercase">
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Talhão / Identificação</label>
+          <input id="ms-talhao" type="text" placeholder="Talhão 01" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Cultura</label>
+          <input id="ms-cultura" type="text" placeholder="SOJA" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white uppercase">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Variedade</label>
+          <input id="ms-variedade" type="text" placeholder="Brasmax..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Estádio / Profundidade</label>
+          <input id="ms-estadio" type="text" placeholder="R1-R2 • 3º trifólio" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeNewSampleModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-4 py-2 rounded-lg cursor-pointer">Cancelar</button>
+          <button type="submit" class="bg-brand-600 hover:bg-brand-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Salvar Amostra</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentSession = null;
+    let isLocalMode = false;
+    let pendingImportRecords = [];
+    let debounceTimerAmostras = null;
+    let debounceTimerEmitidos = null;
+
+    function esc(str) {
+      return (str === null || str === undefined ? '' : String(str))
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getLaudoMeta(id) {
+      return SoloHub.LAUDOS_CATALOG.find(l => l.id === id) || { nome: id, arquivo: '#', integrado: false };
+    }
+
+    function statusBadge(status) {
+      const map = {
+        recebida: 'bg-slate-800 text-slate-300 border-slate-700',
+        em_analise: 'bg-sky-950/70 text-sky-300 border-sky-500/40',
+        conferida: 'bg-amber-950/70 text-amber-300 border-amber-500/40',
+        emitida: 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40',
+        cancelada: 'bg-rose-950/70 text-rose-300 border-rose-500/40'
+      };
+      const cls = map[status] || map.recebida;
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${esc(status || 'recebida')}</span>`;
+    }
+
+    function toggleConfigPanel() {
+      const p = document.getElementById('quick-config-panel');
+      p.classList.toggle('hidden');
+      const cfg = SoloHub.getEffectiveConfig();
+      document.getElementById('cfg-url').value = cfg.url;
+      document.getElementById('cfg-key').value = cfg.anonKey;
+    }
+
+    function saveQuickConfig() {
+      const url = document.getElementById('cfg-url').value.trim();
+      const key = document.getElementById('cfg-key').value.trim();
+      if (!url || !key) {
+        alert('Preencha Project URL e Anon Public Key.');
+        return;
+      }
+      SoloHub.saveLocalConfigOverride(url, key);
+      window.location.reload();
+    }
+
+    function saveTabConfig() {
+      const url = document.getElementById('tab-cfg-url').value.trim();
+      const key = document.getElementById('tab-cfg-key').value.trim();
+      SoloHub.saveLocalConfigOverride(url, key);
+      window.location.reload();
+    }
+
+    function clearLocalOverride() {
+      SoloHub.saveLocalConfigOverride('', '');
+      window.location.reload();
+    }
+
+    function enterLocalMode() {
+      isLocalMode = true;
+      showHubUI();
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const errBox = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit');
+      errBox.classList.add('hidden');
+
+      const cfg = SoloHub.getEffectiveConfig();
+      if (!cfg.isConfigured) {
+        errBox.textContent = 'Configure a conexão Supabase primeiro ou clique em "Abrir Modo Local".';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Entrando...</span>';
+      try {
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+        const { session } = await SoloHub.signIn(email, password);
+        currentSession = session;
+
+        const next = new URLSearchParams(window.location.search).get('next');
+        if (next && !next.startsWith('http')) {
+          window.location.href = next;
+          return;
+        }
+        showHubUI();
+      } catch (err) {
+        errBox.textContent = 'Falha no login: ' + (err.message || 'verifique e-mail e senha.');
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>Entrar no Sistema</span>';
+      }
+    }
+
+    async function handleLogout() {
+      if (!isLocalMode) {
+        await SoloHub.signOut();
+      }
+      currentSession = null;
+      isLocalMode = false;
+      document.getElementById('hub-app').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = 'tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs text-left whitespace-nowrap transition-colors cursor-pointer ' +
+          (active ? 'font-bold bg-brand-600 text-white' : 'font-semibold text-slate-300 hover:bg-slate-800');
+      });
+
+      if (tabId === 'amostras' && !isLocalMode) loadAmostrasTable();
+      if (tabId === 'emitidos' && !isLocalMode) loadEmitidosTable();
+      if (tabId === 'config') renderSheetsConfigList();
+    }
+
+    function populateTypeSelects() {
+      const optionsHtml = SoloHub.LAUDOS_CATALOG.map(l =>
+        `<option value="${l.id}">${esc(l.nome)}${l.integrado ? ' ✓ (Integrado)' : ''}</option>`
+      ).join('');
+      document.getElementById('filter-amostras-tipo').innerHTML = '<option value="">Todos os tipos de laudo</option>' + optionsHtml;
+      document.getElementById('filter-emitidos-tipo').innerHTML = '<option value="">Todos os tipos</option>' + optionsHtml;
+      document.getElementById('import-tipo-padrao').innerHTML = optionsHtml;
+      document.getElementById('ms-tipo').innerHTML = optionsHtml;
+    }
+
+    function renderLaudosGrid() {
+      const grid = document.getElementById('laudos-grid');
+      grid.innerHTML = SoloHub.LAUDOS_CATALOG.map(l => `
+        <div class="bg-slate-900 border ${l.integrado ? 'border-brand-500/60 ring-1 ring-brand-500/20' : 'border-slate-800'} rounded-2xl p-4 flex flex-col justify-between hover:border-brand-500/70 transition-all">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="w-10 h-10 rounded-xl bg-brand-600/20 border border-brand-500/30 text-brand-400 flex items-center justify-center">
+                <i class="fa-solid ${l.icone} text-base"></i>
+              </div>
+              <div class="flex flex-wrap gap-1 justify-end">
+                ${l.integrado ? '<span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-brand-600 text-white">✓ Integrado</span>' : '<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase bg-slate-800 text-slate-400">Modelo A4</span>'}
+                ${l.usaSheets ? '<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-emerald-950/80 border border-emerald-500/30 text-emerald-300">Sheets</span>' : ''}
+              </div>
+            </div>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${esc(l.categoria)}</p>
+            <h3 class="text-sm font-extrabold text-white mt-0.5">${esc(l.nome)}</h3>
+            <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">${esc(l.descricao)}</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+            <a href="${esc(l.arquivo)}" class="flex-1 text-center bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold py-2 px-3 rounded-xl transition-colors">
+              Abrir Laudo <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[10px]"></i>
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadDashboard() {
+      if (isLocalMode) return;
+      try {
+        const stats = await SoloHub.fetchDashboardStats();
+        if (!stats) return;
+        document.getElementById('stat-clientes').textContent = stats.clientes;
+        document.getElementById('stat-pedidos').textContent = stats.pedidos;
+        document.getElementById('stat-pendentes').textContent = stats.amostrasPendentes;
+        document.getElementById('stat-laudos').textContent = stats.laudosEmitidos;
+      } catch (err) {
+        console.error('Erro dashboard:', err);
+      }
+    }
+
+    function debouncedLoadAmostras() {
+      clearTimeout(debounceTimerAmostras);
+      debounceTimerAmostras = setTimeout(loadAmostrasTable, 250);
+    }
+
+    async function loadAmostrasTable() {
+      const tbody = document.getElementById('amostras-tbody');
+      if (isLocalMode) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-amber-300">Configure o Supabase para listar amostras do banco online.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Carregando...</td></tr>';
+      try {
+        const rows = await SoloHub.fetchAmostras({
+          busca: document.getElementById('filter-amostras-q').value,
+          tipoLaudo: document.getElementById('filter-amostras-tipo').value,
+          status: document.getElementById('filter-amostras-status').value
+        });
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">Nenhuma amostra encontrada. Importe uma planilha do ERP ou cadastre manualmente.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+          const meta = getLaudoMeta(r.tipo_laudo);
+          const openHref = `${meta.arquivo}?lab=${encodeURIComponent(r.numero_lab)}`;
+          return `
+            <tr class="hover:bg-slate-800/40">
+              <td class="px-4 py-3 font-extrabold text-emerald-400 whitespace-nowrap">#${esc(r.numero_lab)}</td>
+              <td class="px-4 py-3 font-semibold text-slate-200 whitespace-nowrap">${esc(r.numero_pedido)}</td>
+              <td class="px-4 py-3">
+                <p class="font-bold text-white">${esc(r.cliente_nome)}</p>
+                <p class="text-[11px] text-slate-400">${esc(r.propriedade_nome || '—')} ${r.municipio ? '• ' + esc(r.municipio) + (r.uf ? '/' + esc(r.uf) : '') : ''}</p>
+              </td>
+              <td class="px-4 py-3">
+                <p class="text-slate-200">${esc(r.talhao || '—')}</p>
+                <p class="text-[11px] text-slate-400">${esc(r.cultura || '—')} ${r.variedade ? '• ' + esc(r.variedade) : ''}</p>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-slate-300">${esc(meta.nome)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                ${statusBadge(r.amostra_status)}
+                ${r.ultima_versao_laudo ? `<span class="ml-1 text-[10px] text-slate-400">v${r.ultima_versao_laudo}</span>` : ''}
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <a href="${openHref}" class="inline-flex items-center gap-1 bg-brand-600/90 hover:bg-brand-500 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-lg">
+                  Abrir <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-rose-400">Erro ao consultar amostras: ${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    // =========================================================================
+    // IMPORTAÇÃO PLANILHA ERP
+    // =========================================================================
+    async function handleErpFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const tipoPadrao = document.getElementById('import-tipo-padrao').value || 'foliar_dris';
+        const parsed = await SoloHub.parseErpSpreadsheetFile(file, tipoPadrao);
+        pendingImportRecords = parsed.records;
+
+        document.getElementById('import-preview-count').textContent = `${pendingImportRecords.length} amostras`;
+        document.getElementById('import-preview-sheet').textContent = parsed.sheetName;
+        document.getElementById('import-preview-tbody').innerHTML = pendingImportRecords.slice(0, 100).map(r => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-3 py-2 font-bold text-emerald-400">${esc(r.numero_lab)}</td>
+            <td class="px-3 py-2 text-slate-200">${esc(r.numero_pedido)}</td>
+            <td class="px-3 py-2 text-white font-medium">${esc(r.cliente_nome)}</td>
+            <td class="px-3 py-2 text-slate-300">${esc(r.propriedade_nome || '—')}</td>
+            <td class="px-3 py-2 text-slate-400">${esc(r.municipio || '—')}${r.uf ? '/' + esc(r.uf) : ''}</td>
+            <td class="px-3 py-2 text-slate-300">${esc(r.talhao || '—')}</td>
+            <td class="px-3 py-2 text-slate-300">${esc(r.cultura || '—')}</td>
+            <td class="px-3 py-2 text-brand-400 font-semibold">${esc(r.tipo_laudo)}</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('import-preview-box').classList.remove('hidden');
+      } catch (err) {
+        alert('Erro ao ler planilha: ' + err.message);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function cancelImportPreview() {
+      pendingImportRecords = [];
+      document.getElementById('import-preview-box').classList.add('hidden');
+      document.getElementById('import-progress-wrap').classList.add('hidden');
+    }
+
+    async function executeErpImport() {
+      if (isLocalMode) {
+        alert('Configure o Supabase primeiro para gravar a planilha no banco.');
+        return;
+      }
+      if (!pendingImportRecords.length) return;
+
+      const btn = document.getElementById('btn-confirm-import');
+      const wrap = document.getElementById('import-progress-wrap');
+      const bar = document.getElementById('import-progress-bar');
+      const text = document.getElementById('import-progress-text');
+
+      btn.disabled = true;
+      wrap.classList.remove('hidden');
+      try {
+        const res = await SoloHub.importErpBatch(pendingImportRecords, (done, total, sum) => {
+          const pct = Math.round((done / total) * 100);
+          bar.style.width = pct + '%';
+          text.textContent = `Processando ${done}/${total} • Inseridas: ${sum.inserted} • Atualizadas: ${sum.updated} • Erros: ${sum.errors.length}`;
+        });
+
+        alert(
+          `Importação concluída!\n\nTotal: ${res.total}\nNovas amostras: ${res.inserted}\nAtualizadas (sem duplicar): ${res.updated}\nErros: ${res.errors.length}` +
+          (res.errors.length ? '\n\nPrimeiro erro: ' + res.errors[0].numero_lab + ' — ' + res.errors[0].message : '')
+        );
+        loadDashboard();
+      } catch (err) {
+        alert('Erro durante importação: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // LAUDOS ARQUIVADOS (IMUTÁVEIS)
+    // =========================================================================
+    function debouncedLoadEmitidos() {
+      clearTimeout(debounceTimerEmitidos);
+      debounceTimerEmitidos = setTimeout(loadEmitidosTable, 250);
+    }
+
+    async function loadEmitidosTable() {
+      const tbody = document.getElementById('emitidos-tbody');
+      if (isLocalMode) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-amber-300">Configure o Supabase para consultar o arquivo de laudos emitidos.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Carregando...</td></tr>';
+      try {
+        const rows = await SoloHub.fetchLaudosEmitidos({
+          busca: document.getElementById('filter-emitidos-q').value,
+          tipoLaudo: document.getElementById('filter-emitidos-tipo').value
+        });
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhum laudo arquivado ainda. Abra o piloto Foliar DRIS e clique em "Emitir &amp; Arquivar".</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(l => {
+          const meta = getLaudoMeta(l.tipo_laudo);
+          const snap = l.dados_snapshot_json || {};
+          const dt = l.emitido_em ? new Date(l.emitido_em).toLocaleString('pt-BR') : '—';
+          return `
+            <tr class="hover:bg-slate-800/40">
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="font-extrabold text-emerald-400">#${esc(l.numero_lab)}</span>
+                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-300">v${l.versao}</span>
+              </td>
+              <td class="px-4 py-3">
+                <p class="font-bold text-white">${esc(snap.cliente || '—')}</p>
+                <p class="text-[11px] text-slate-400">${esc(snap.propriedade || '—')} ${snap.talhao ? '• ' + esc(snap.talhao) : ''}</p>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-slate-300">${esc(meta.nome)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <p class="text-slate-200">${esc(dt)}</p>
+                <p class="text-[10px] text-slate-500">${esc(l.emitido_por_email || '')}</p>
+              </td>
+              <td class="px-4 py-3 font-mono text-[10px] text-slate-400" title="${esc(l.hash_sha256)}">${esc((l.hash_sha256 || '').slice(0, 14))}…</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                ${l.pdf_path ? `<button onclick="openSignedPdf('${esc(l.pdf_path)}')" class="bg-rose-700 hover:bg-rose-600 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-lg cursor-pointer"><i class="fa-solid fa-file-pdf mr-1"></i>PDF Original</button>` : ''}
+                ${meta.integrado ? `<a href="${esc(meta.arquivo)}?laudo_id=${encodeURIComponent(l.id)}" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-[11px] px-2.5 py-1.5 rounded-lg">Ver Snapshot</a>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-400">Erro: ${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    async function openSignedPdf(pdfPath) {
+      try {
+        const url = await SoloHub.getSignedPdfUrl(pdfPath, 600);
+        if (url) window.open(url, '_blank', 'noopener');
+      } catch (err) {
+        alert('Erro ao abrir PDF arquivado: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // CADASTRO MANUAL DE AMOSTRA
+    // =========================================================================
+    function openNewSampleModal() {
+      if (isLocalMode) {
+        alert('Configure o Supabase primeiro para cadastrar amostras no banco.');
+        return;
+      }
+      const m = document.getElementById('new-sample-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeNewSampleModal() {
+      const m = document.getElementById('new-sample-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function handleCreateManualSample(event) {
+      event.preventDefault();
+      try {
+        await SoloHub.upsertSingleRecord({
+          numero_lab: document.getElementById('ms-lab').value.trim(),
+          numero_pedido: document.getElementById('ms-pedido').value.trim(),
+          tipo_laudo: document.getElementById('ms-tipo').value,
+          cliente_nome: document.getElementById('ms-cliente').value.trim(),
+          propriedade_nome: document.getElementById('ms-prop').value.trim() || null,
+          municipio: document.getElementById('ms-mun').value.trim() || null,
+          uf: document.getElementById('ms-uf').value.trim().toUpperCase() || null,
+          talhao: document.getElementById('ms-talhao').value.trim() || 'AM. 1',
+          cultura: document.getElementById('ms-cultura').value.trim().toUpperCase() || null,
+          variedade: document.getElementById('ms-variedade').value.trim() || null,
+          estadio_ou_profundidade: document.getElementById('ms-estadio').value.trim() || null,
+          data_entrada: new Date().toISOString().slice(0, 10),
+          origem_dados: 'cadastro_manual'
+        });
+        closeNewSampleModal();
+        event.target.reset();
+        loadAmostrasTable();
+        loadDashboard();
+      } catch (err) {
+        alert('Erro ao salvar amostra: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // CONFIGURAÇÃO GOOGLE SHEETS COMPARTILHADO
+    // =========================================================================
+    async function renderSheetsConfigList() {
+      const container = document.getElementById('sheets-config-list');
+      const cfg = SoloHub.getEffectiveConfig();
+      document.getElementById('tab-cfg-url').value = cfg.url;
+      document.getElementById('tab-cfg-key').value = cfg.anonKey;
+
+      const items = SoloHub.LAUDOS_CATALOG.filter(l => l.usaSheets);
+      container.innerHTML = items.map(l => `
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+          <div class="sm:w-48 shrink-0">
+            <p class="text-xs font-bold text-white">${esc(l.nome)}</p>
+            <p class="text-[10px] text-slate-500">${esc(l.id)}</p>
+          </div>
+          <input id="sheets-url-${l.id}" type="url" placeholder="Link da Planilha Google ou Web App..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+          <button onclick="saveSheetsUrlFor('${l.id}')" class="bg-brand-700 hover:bg-brand-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer shrink-0">
+            Salvar
+          </button>
+        </div>
+      `).join('');
+
+      if (!isLocalMode) {
+        for (const l of items) {
+          const url = await SoloHub.getSharedSheetsUrl(l.id);
+          const el = document.getElementById('sheets-url-' + l.id);
+          if (el && url) el.value = url;
+        }
+      }
+    }
+
+    async function saveSheetsUrlFor(tipoLaudo) {
+      if (isLocalMode) {
+        alert('Configure o Supabase para salvar URLs compartilhadas entre toda a equipe.');
+        return;
+      }
+      const val = document.getElementById('sheets-url-' + tipoLaudo).value.trim();
+      try {
+        await SoloHub.saveSharedSheetsUrl(tipoLaudo, val);
+        alert('Link do Google Sheets salvo para toda a equipe!');
+      } catch (err) {
+        alert('Erro ao salvar: ' + err.message);
+      }
+    }
+
+    function showHubUI() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('hub-app').classList.remove('hidden');
+
+      const badge = document.getElementById('env-badge');
+      const localBanner = document.getElementById('local-mode-banner');
+      const emailEl = document.getElementById('user-email-display');
+
+      if (isLocalMode) {
+        badge.textContent = 'Modo Local (Sem Banco)';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-amber-950 border border-amber-500/40 text-amber-200';
+        localBanner.classList.remove('hidden');
+        emailEl.textContent = 'Uso Local';
+      } else {
+        badge.textContent = 'Online • Supabase';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-brand-600/25 border border-brand-500/40 text-brand-100';
+        localBanner.classList.add('hidden');
+        emailEl.textContent = currentSession && currentSession.user ? currentSession.user.email : 'Autenticado';
+        loadDashboard();
+      }
+
+      populateTypeSelects();
+      renderLaudosGrid();
+    }
+
+    // Drag & Drop no importador ERP
+    function setupDropzone() {
+      const dz = document.getElementById('erp-dropzone');
+      if (!dz) return;
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault();
+        dz.classList.add('border-brand-500', 'bg-slate-800/50');
+      }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault();
+        dz.classList.remove('border-brand-500', 'bg-slate-800/50');
+      }));
+      dz.addEventListener('drop', e => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files[0]) {
+          handleErpFileSelected({ target: { files, value: '' } });
+        }
+      });
+    }
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', async () => {
+      setupDropzone();
+      const cfg = SoloHub.getEffectiveConfig();
+      if (!cfg.isConfigured) {
+        document.getElementById('setup-notice').classList.remove('hidden');
+        return;
+      }
+      try {
+        const session = await SoloHub.getSession();
+        if (session) {
+          currentSession = session;
+          const next = new URLSearchParams(window.location.search).get('next');
+          if (next && !next.startsWith('http')) {
+            window.location.href = next;
+            return;
+          }
+          showHubUI();
+        }
+      } catch (err) {
+        console.error('Erro inicialização auth:', err);
+      }
+    });
+  </script>
+</body>
+</html>
