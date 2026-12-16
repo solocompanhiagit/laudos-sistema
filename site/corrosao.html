@@ -779,11 +779,11 @@
             <section class="mt-2 p-2.5 bg-brand-50/50 rounded-xl border border-brand-100">
               <div class="grid grid-cols-3 gap-x-3 gap-y-1.5">
                 <!-- Linha 1 -->
-                <div class="flex items-center gap-1.5 border-r border-brand-100/70 pr-2">
-                  <i class="fa-solid fa-user text-brand-600 text-[10px] w-3 text-center"></i>
-                  <div class="overflow-hidden">
+                <div class="flex items-start gap-1.5 border-r border-brand-100/70 pr-2">
+                  <i class="fa-solid fa-user text-brand-600 text-[10px] w-3 text-center mt-0.5 shrink-0"></i>
+                  <div class="min-w-0">
                     <div class="text-[8.5px] font-extrabold text-brand-700 uppercase">Interessado / Cliente</div>
-                    <div class="text-[10.5px] font-semibold text-gray-900 truncate" title="${sample.cliente || '***'}">${sample.cliente || '***'}</div>
+                    <div class="text-[10px] font-semibold text-gray-900 leading-tight break-words whitespace-normal" title="${sample.cliente || '***'}">${sample.cliente || '***'}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 border-r border-brand-100/70 pr-2">
@@ -832,11 +832,11 @@
                     <div class="text-[10.5px] font-bold text-brand-800 font-mono">${sample.laborId || '***'}</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5 border-r border-brand-100/70 pr-2 pt-1 border-t border-brand-100/50">
-                  <i class="fa-solid fa-tag text-brand-600 text-[10px] w-3 text-center"></i>
-                  <div class="overflow-hidden">
+                <div class="flex items-start gap-1.5 border-r border-brand-100/70 pr-2 pt-1 border-t border-brand-100/50">
+                  <i class="fa-solid fa-tag text-brand-600 text-[10px] w-3 text-center mt-0.5 shrink-0"></i>
+                  <div class="min-w-0">
                     <div class="text-[8.5px] font-extrabold text-brand-700 uppercase">Identificação da Amostra</div>
-                    <div class="text-[10.5px] font-semibold text-gray-800 truncate" title="${sample.identificacao || '***'}">${sample.identificacao || '***'}</div>
+                    <div class="text-[10px] font-semibold text-gray-800 leading-tight break-words whitespace-normal" title="${sample.identificacao || '***'}">${sample.identificacao || '***'}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 pt-1 border-t border-brand-100/50">
