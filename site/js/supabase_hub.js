@@ -773,6 +773,320 @@
     return laudoRow;
   }
 
+  // ==========================================================================
+  // ATIVAÇÃO DO BOT DE ATUALIZAÇÃO DO ERP (PEDIDOS E AMOSTRAS NO BANCO)
+  // ==========================================================================
+  async function solicitarAtualizacaoBot({
+    tipoLaudo = 'todos',
+    filtroPedido = '',
+    filtroLab = '',
+    periodoDias = 7
+  } = {}) {
+    const client = getClient();
+    if (!client) throw new Error('Supabase não configurado.');
+
+    const session = await getSession();
+    if (!session) throw new Error('Sessão expirada. Faça login novamente.');
+
+    const dias = Number.isFinite(Number(periodoDias)) ? Math.max(1, Math.min(365, parseInt(periodoDias, 10))) : 7;
+
+    const { data, error } = await client
+      .from('bot_solicitacoes')
+      .insert({
+        tipo_laudo: tipoLaudo || 'todos',
+        filtro_pedido: filtroPedido && filtroPedido.trim() ? filtroPedido.trim() : null,
+        filtro_lab: filtroLab && filtroLab.trim() ? filtroLab.trim() : null,
+        periodo_dias: dias,
+        status: 'pendente',
+        mensagem_status: 'Aguardando agente do laboratório iniciar...',
+        solicitado_por_email: session.user.email,
+        solicitado_por_uid: session.user.id
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function fetchSolicitacoesBot({ tipoLaudo = '', limit = 20 } = {}) {
+    const client = getClient();
+    if (!client) return [];
+
+    let q = client
+      .from('bot_solicitacoes')
+      .select('*')
+      .order('solicitado_em', { ascending: false })
+      .limit(limit);
+
+    if (tipoLaudo && tipoLaudo !== 'todos') {
+      q = q.in('tipo_laudo', [tipoLaudo, 'todos']);
+    }
+
+    const { data, error } = await q;
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function fetchSolicitacaoBotById(id) {
+    const client = getClient();
+    if (!client || !id) return null;
+    const { data, error } = await client
+      .from('bot_solicitacoes')
+      .select('*')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function cancelarSolicitacaoBot(id) {
+    const client = getClient();
+    if (!client || !id) return null;
+    const { data, error } = await client
+      .from('bot_solicitacoes')
+      .update({
+        status: 'cancelado',
+        mensagem_status: 'Cancelado manualmente pelo usuário.',
+        finalizado_em: new Date().toISOString()
+      })
+      .eq('id', id)
+      .eq('status', 'pendente')
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function fetchBotAgentesStatus() {
+    const client = getClient();
+    if (!client) return { online: false, agents: [] };
+
+    const { data, error } = await client
+      .from('bot_agentes')
+      .select('*')
+      .order('ultimo_ping', { ascending: false });
+    if (error) throw error;
+
+    const nowMs = Date.now();
+    const agents = (data || []).map(a => {
+      const pingMs = a.ultimo_ping ? new Date(a.ultimo_ping).getTime() : 0;
+      const ageSec = Math.max(0, Math.round((nowMs - pingMs) / 1000));
+      const isOnline = ageSec <= 75 && a.status !== 'offline';
+      return {
+        ...a,
+        ageSec,
+        isOnline,
+        effectiveStatus: isOnline ? a.status : 'offline'
+      };
+    });
+
+    return {
+      online: agents.some(a => a.isOnline),
+      busy: agents.some(a => a.isOnline && a.effectiveStatus === 'executando'),
+      agents
+    };
+  }
+
+  // ==========================================================================
+  // BOTÃO RÁPIDO + MINI-MODAL DE ATIVAÇÃO DO BOT DENTRO DOS 10 LAUDOS
+  // (Injetado via conectores JS — não altera HTML nem dados do laudo)
+  // ==========================================================================
+  function mountQuickBotTrigger({ tipoLaudo, onCompleted = null } = {}) {
+    if (!tipoLaudo || typeof document === 'undefined') return;
+    if (document.getElementById('solo-quick-bot-btn')) return;
+
+    const statusEl = document.getElementById('supabase-sync-status');
+    const dbIcon = document.getElementById('db-sync-icon');
+    const anchorBtn = dbIcon ? dbIcon.closest('button') : null;
+    const container = (anchorBtn && anchorBtn.parentElement) || (statusEl && statusEl.parentElement && statusEl.parentElement.parentElement);
+    if (!container) return;
+
+    const laudoMeta = LAUDOS_CATALOG.find(l => l.id === tipoLaudo) || { nome: tipoLaudo };
+
+    // Botão compacto injetado logo após o botão de carregar do banco
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'solo-quick-bot-btn';
+    btn.className = 'no-print';
+    btn.style.cssText =
+      'width:100%;margin-top:4px;background:rgba(14,116,144,0.28);color:#67e8f9;' +
+      'border:1px solid rgba(34,211,238,0.35);border-radius:7px;padding:6px 10px;' +
+      'font-size:10.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;' +
+      'justify-content:center;gap:6px;transition:background 0.15s;';
+    btn.innerHTML =
+      '<span id="solo-quick-bot-dot" style="width:7px;height:7px;border-radius:999px;background:#94a3b8;display:inline-block;"></span>' +
+      '<i class="fa-solid fa-robot"></i>' +
+      '<span>Atualizar Pedidos (Bot ERP)</span>';
+    btn.onmouseenter = () => { btn.style.background = 'rgba(14,116,144,0.45)'; };
+    btn.onmouseleave = () => { btn.style.background = 'rgba(14,116,144,0.28)'; };
+
+    if (anchorBtn && anchorBtn.nextSibling) {
+      container.insertBefore(btn, anchorBtn.nextSibling);
+    } else {
+      container.appendChild(btn);
+    }
+
+    // Mini-modal autocontido (funciona em páginas com e sem Tailwind)
+    let pollTimer = null;
+    let activeJobId = null;
+
+    function ensureModal() {
+      let modal = document.getElementById('solo-quick-bot-modal');
+      if (modal) return modal;
+
+      modal = document.createElement('div');
+      modal.id = 'solo-quick-bot-modal';
+      modal.className = 'no-print';
+      modal.style.cssText =
+        'display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,0.78);' +
+        'backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;' +
+        'font-family:Inter,system-ui,sans-serif;';
+      modal.innerHTML =
+        '<div style="width:100%;max-width:440px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:14px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.5);">' +
+          '<div style="padding:14px 18px;background:#0b1220;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;">' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<i class="fa-solid fa-robot" style="color:#22d3ee;"></i>' +
+              '<strong style="font-size:13px;color:#ffffff;">Atualizar Pedidos via Bot ERP</strong>' +
+            '</div>' +
+            '<button type="button" id="qbot-close" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">&times;</button>' +
+          '</div>' +
+          '<div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;font-size:12px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;background:#020617;border:1px solid #1e293b;border-radius:10px;padding:9px 12px;">' +
+              '<span style="color:#94a3b8;">Laudo selecionado: <strong style="color:#34d399;">' + laudoMeta.nome + '</strong></span>' +
+              '<span id="qbot-agent-badge" style="font-size:10.5px;font-weight:700;color:#94a3b8;">Verificando bot...</span>' +
+            '</div>' +
+            '<p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.45;">Aciona o bot no computador do laboratório para atualizar apenas os dados de <strong style="color:#e2e8f0;">pedidos e identificação das amostras</strong> no banco de dados (não altera os resultados nem o laudo aberto).</p>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+              '<div>' +
+                '<label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:4px;">Nº Pedido (opcional)</label>' +
+                '<input id="qbot-pedido" type="text" placeholder="Ex: 6064" style="width:100%;box-sizing:border-box;background:#020617;border:1px solid #334155;border-radius:8px;padding:7px 10px;color:#ffffff;font-size:12px;">' +
+              '</div>' +
+              '<div>' +
+                '<label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:4px;">Nº Lab (opcional)</label>' +
+                '<input id="qbot-lab" type="text" placeholder="Ex: 13899" style="width:100%;box-sizing:border-box;background:#020617;border:1px solid #334155;border-radius:8px;padding:7px 10px;color:#ffffff;font-size:12px;">' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:4px;">Período de busca quando sem filtro (dias)</label>' +
+              '<input id="qbot-dias" type="number" min="1" max="365" value="7" style="width:100%;box-sizing:border-box;background:#020617;border:1px solid #334155;border-radius:8px;padding:7px 10px;color:#ffffff;font-size:12px;">' +
+            '</div>' +
+            '<div id="qbot-live-box" style="display:none;background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;font-size:11.5px;line-height:1.45;"></div>' +
+            '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">' +
+              '<button type="button" id="qbot-cancel-close" style="background:#1e293b;color:#cbd5e1;border:none;border-radius:8px;padding:8px 14px;font-size:11.5px;font-weight:600;cursor:pointer;">Fechar</button>' +
+              '<button type="button" id="qbot-run" style="background:#0891b2;color:#ffffff;border:none;border-radius:8px;padding:8px 16px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">' +
+                '<i class="fa-solid fa-play"></i> <span>Ativar Bot</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(modal);
+
+      const closeModal = () => {
+        modal.style.display = 'none';
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      };
+      modal.querySelector('#qbot-close').onclick = closeModal;
+      modal.querySelector('#qbot-cancel-close').onclick = closeModal;
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      modal.querySelector('#qbot-run').onclick = async () => {
+        const runBtn = modal.querySelector('#qbot-run');
+        const liveBox = modal.querySelector('#qbot-live-box');
+        runBtn.disabled = true;
+        runBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Enviando...</span>';
+        liveBox.style.display = 'block';
+        liveBox.style.borderColor = '#0891b2';
+        liveBox.style.color = '#67e8f9';
+        liveBox.textContent = 'Registrando solicitação na fila do banco...';
+
+        try {
+          const job = await solicitarAtualizacaoBot({
+            tipoLaudo,
+            filtroPedido: modal.querySelector('#qbot-pedido').value,
+            filtroLab: modal.querySelector('#qbot-lab').value,
+            periodoDias: modal.querySelector('#qbot-dias').value || 7
+          });
+          activeJobId = job.id;
+          liveBox.textContent = `Solicitação #${job.id.slice(0, 8)} enviada! Aguardando o bot do laboratório executar...`;
+
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(async () => {
+            try {
+              const cur = await fetchSolicitacaoBotById(activeJobId);
+              if (!cur) return;
+              if (cur.status === 'pendente') {
+                liveBox.style.color = '#fcd34d';
+                liveBox.textContent = `Na fila (#${cur.id.slice(0, 8)}): ${cur.mensagem_status || 'Aguardando agente do laboratório...'}`;
+              } else if (cur.status === 'em_execucao') {
+                liveBox.style.color = '#38bdf8';
+                liveBox.textContent = `Bot em execução: ${cur.mensagem_status || 'Atualizando pedidos e amostras no banco...'}`;
+              } else if (cur.status === 'concluido') {
+                clearInterval(pollTimer);
+                pollTimer = null;
+                runBtn.disabled = false;
+                runBtn.innerHTML = '<i class="fa-solid fa-play"></i> <span>Ativar Bot</span>';
+                liveBox.style.borderColor = '#10b981';
+                liveBox.style.color = '#6ee7b7';
+                liveBox.textContent = `Concluído! ${cur.total_inseridas || 0} novas, ${cur.total_atualizadas || 0} atualizadas${cur.total_erros ? ` (${cur.total_erros} erros)` : ''}. ${cur.mensagem_status || ''}`;
+                if (typeof onCompleted === 'function') {
+                  try { await onCompleted(cur); } catch (_) {}
+                }
+              } else {
+                clearInterval(pollTimer);
+                pollTimer = null;
+                runBtn.disabled = false;
+                runBtn.innerHTML = '<i class="fa-solid fa-play"></i> <span>Ativar Bot</span>';
+                liveBox.style.borderColor = '#f43f5e';
+                liveBox.style.color = '#fda4af';
+                liveBox.textContent = `Status (${cur.status}): ${cur.mensagem_status || 'Verifique o log do agente no PC do laboratório.'}`;
+              }
+            } catch (_) {}
+          }, 2500);
+        } catch (err) {
+          runBtn.disabled = false;
+          runBtn.innerHTML = '<i class="fa-solid fa-play"></i> <span>Ativar Bot</span>';
+          liveBox.style.borderColor = '#f43f5e';
+          liveBox.style.color = '#fda4af';
+          liveBox.textContent = 'Erro ao acionar bot: ' + (err.message || err);
+        }
+      };
+
+      return modal;
+    }
+
+    async function refreshAgentIndicator() {
+      try {
+        const st = await fetchBotAgentesStatus();
+        const dot = document.getElementById('solo-quick-bot-dot');
+        const badge = document.getElementById('qbot-agent-badge');
+        if (st.busy) {
+          if (dot) dot.style.background = '#facc15';
+          if (badge) { badge.style.color = '#fde047'; badge.textContent = '● Bot Executando'; }
+        } else if (st.online) {
+          if (dot) dot.style.background = '#34d399';
+          if (badge) { badge.style.color = '#34d399'; badge.textContent = '● Bot Online'; }
+        } else {
+          if (dot) dot.style.background = '#f87171';
+          if (badge) { badge.style.color = '#fda4af'; badge.textContent = '● Bot Offline (PC Lab)'; }
+        }
+      } catch (_) {}
+    }
+
+    btn.onclick = () => {
+      const cfg = getEffectiveConfig();
+      if (!cfg.isConfigured) {
+        alert('Configure e faça login no Supabase pelo Hub (index.html) para ativar o bot.');
+        return;
+      }
+      const modal = ensureModal();
+      modal.style.display = 'flex';
+      refreshAgentIndicator();
+    };
+
+    refreshAgentIndicator();
+  }
+
   global.SoloHub = {
     LAUDOS_CATALOG,
     getEffectiveConfig,
@@ -793,6 +1107,12 @@
     upsertSingleRecord,
     importErpBatch,
     emitirEArquivarLaudo,
+    solicitarAtualizacaoBot,
+    fetchSolicitacoesBot,
+    fetchSolicitacaoBotById,
+    cancelarSolicitacaoBot,
+    fetchBotAgentesStatus,
+    mountQuickBotTrigger,
     isoToBrDate,
     toIsoDate
   };

@@ -175,6 +175,13 @@
           <i class="fa-solid fa-vials w-4 text-center"></i>
           <span>Amostras &amp; Pedidos</span>
         </button>
+        <button data-tab="bot" onclick="switchTab('bot')" class="tab-btn flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
+          <span class="flex items-center gap-2.5">
+            <i class="fa-solid fa-robot w-4 text-center"></i>
+            <span>Bot ERP (Atualizar)</span>
+          </span>
+          <span id="sidebar-bot-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0" title="Status do agente do laboratório"></span>
+        </button>
         <button data-tab="importar" onclick="switchTab('importar')" class="tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left whitespace-nowrap transition-colors cursor-pointer text-slate-300 hover:bg-slate-800">
           <i class="fa-solid fa-file-import w-4 text-center"></i>
           <span>Importar Planilha ERP</span>
@@ -238,9 +245,14 @@
                 <h2 class="text-base font-extrabold text-white">Modelos de Laudo do Laboratório</h2>
                 <p class="text-xs text-slate-400">Selecione o tipo de ensaio para emitir ou consultar. Os modelos marcados como <strong class="text-emerald-300">Integrado</strong> já conectam ao Supabase e arquivam PDFs imutáveis.</p>
               </div>
-              <button onclick="switchTab('importar')" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-file-excel"></i> Importar Planilha do ERP
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="switchTab('bot')" class="bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                  <i class="fa-solid fa-robot"></i> Atualizar via Bot (ERP)
+                </button>
+                <button onclick="switchTab('importar')" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                  <i class="fa-solid fa-file-excel"></i> Importar Planilha do ERP
+                </button>
+              </div>
             </div>
 
             <div id="laudos-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -258,7 +270,10 @@
               <h2 class="text-base font-extrabold text-white">Amostras &amp; Pedidos no Banco</h2>
               <p class="text-xs text-slate-400">Cadastro mestre de clientes, fazendas e amostras (chave de cruzamento: <code class="bg-slate-800 px-1 rounded">Nº LAB</code>).</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="switchTab('bot')" class="bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-robot"></i> Atualizar via Bot (ERP)
+              </button>
               <button onclick="openNewSampleModal()" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-plus"></i> Nova Amostra
               </button>
@@ -419,6 +434,100 @@
                 </thead>
                 <tbody id="emitidos-tbody" class="divide-y divide-slate-800/80">
                   <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhum laudo arquivado ainda.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ABA BOT: ATIVAÇÃO DO BOT DE ACESSO AO SISTEMA DO LABORATÓRIO (ERP)
+             =================================================================== -->
+        <section id="tab-bot" class="tab-section hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+                <i class="fa-solid fa-robot text-cyan-400"></i>
+                Ativação do Bot — Atualização de Pedidos e Amostras (ERP)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Aciona o bot no computador do laboratório para atualizar apenas os dados de <strong class="text-slate-200">clientes, propriedades, pedidos e identificação das amostras</strong> no banco de dados. Os resultados analíticos e os laudos não são alterados.
+              </p>
+            </div>
+            <button onclick="loadBotTab()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-rotate"></i> Atualizar Status
+            </button>
+          </div>
+
+          <!-- Status do Agente no PC do Laboratório -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div id="bot-status-icon-wrap" class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400">
+                <i class="fa-solid fa-desktop text-base"></i>
+              </div>
+              <div>
+                <p id="bot-agent-status-title" class="text-sm font-extrabold text-slate-200">Verificando agente do laboratório...</p>
+                <p id="bot-agent-status-sub" class="text-xs text-slate-400">Execute <code class="bg-slate-800 px-1.5 py-0.5 rounded text-cyan-300">python bot_integracao/bot_listener.py</code> no computador do laboratório.</p>
+              </div>
+            </div>
+            <span id="bot-agent-pill" class="px-3 py-1 rounded-full text-[11px] font-bold uppercase border bg-slate-800 text-slate-300 border-slate-700">
+              Verificando
+            </span>
+          </div>
+
+          <!-- Formulário de Disparo -->
+          <form onsubmit="handleTriggerBotSubmit(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
+              <div class="md:col-span-2">
+                <label class="block text-slate-300 font-semibold mb-1.5">Tipo de Laudo para Atualizar no Banco</label>
+                <select id="bot-tipo-laudo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                  <option value="todos">Todos os 10 laudos</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1.5">Nº Pedido (opcional)</label>
+                <input id="bot-filtro-pedido" type="text" placeholder="Ex: 6064" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1.5">Nº Lab (opcional)</label>
+                <input id="bot-filtro-lab" type="text" placeholder="Ex: 13899" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+              <div class="w-full sm:w-56">
+                <label class="block text-xs text-slate-400 mb-1">Período padrão quando sem filtro (dias)</label>
+                <input id="bot-periodo-dias" type="number" min="1" max="365" value="7" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+              </div>
+              <button id="btn-trigger-bot" type="submit" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-cyan-950/40 flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60">
+                <i class="fa-solid fa-play"></i>
+                <span>Ativar Bot e Atualizar Banco</span>
+              </button>
+            </div>
+
+            <div id="bot-feedback-box" class="hidden rounded-xl px-3.5 py-2.5 text-xs border"></div>
+          </form>
+
+          <!-- Histórico de Execuções -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Histórico de Atualizações do Bot</h3>
+              <span id="bot-live-poll-label" class="text-[11px] text-slate-500"></span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-950/80 border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="px-4 py-3">Solicitado em</th>
+                    <th class="px-4 py-3">Tipo de Laudo</th>
+                    <th class="px-4 py-3">Filtros</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3">Resultado no Banco</th>
+                    <th class="px-4 py-3 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="bot-jobs-tbody" class="divide-y divide-slate-800/80">
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhuma execução solicitada ainda.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -659,11 +768,13 @@
 
       document.querySelectorAll('.tab-btn').forEach(b => {
         const active = b.dataset.tab === tabId;
-        b.className = 'tab-btn flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs text-left whitespace-nowrap transition-colors cursor-pointer ' +
+        const justify = b.dataset.tab === 'bot' ? 'justify-between gap-2' : 'gap-2.5';
+        b.className = `tab-btn flex items-center ${justify} px-3.5 py-2.5 rounded-xl text-xs text-left whitespace-nowrap transition-colors cursor-pointer ` +
           (active ? 'font-bold bg-brand-600 text-white' : 'font-semibold text-slate-300 hover:bg-slate-800');
       });
 
       if (tabId === 'amostras' && !isLocalMode) loadAmostrasTable();
+      if (tabId === 'bot' && !isLocalMode) loadBotTab();
       if (tabId === 'emitidos' && !isLocalMode) loadEmitidosTable();
       if (tabId === 'config') renderSheetsConfigList();
     }
@@ -676,6 +787,8 @@
       document.getElementById('filter-emitidos-tipo').innerHTML = '<option value="">Todos os tipos</option>' + optionsHtml;
       document.getElementById('import-tipo-padrao').innerHTML = optionsHtml;
       document.getElementById('ms-tipo').innerHTML = optionsHtml;
+      const botSelect = document.getElementById('bot-tipo-laudo');
+      if (botSelect) botSelect.innerHTML = '<option value="todos">Todos os 10 laudos</option>' + optionsHtml;
     }
 
     function renderLaudosGrid() {
@@ -1008,6 +1121,193 @@
       }
     }
 
+    // =========================================================================
+    // BOT DE ATUALIZAÇÃO DE PEDIDOS E AMOSTRAS (ERP -> SUPABASE)
+    // =========================================================================
+    let botPollInterval = null;
+
+    function botStatusBadge(status) {
+      const map = {
+        pendente: 'bg-amber-950/80 text-amber-300 border-amber-500/40',
+        em_execucao: 'bg-sky-950/80 text-sky-300 border-sky-500/40',
+        concluido: 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40',
+        erro: 'bg-rose-950/80 text-rose-300 border-rose-500/40',
+        cancelado: 'bg-slate-800 text-slate-400 border-slate-700'
+      };
+      const cls = map[status] || map.pendente;
+      const labelMap = {
+        pendente: 'Na Fila',
+        em_execucao: 'Executando',
+        concluido: 'Concluído',
+        erro: 'Erro',
+        cancelado: 'Cancelado'
+      };
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${esc(labelMap[status] || status)}</span>`;
+    }
+
+    async function refreshBotAgentBadge() {
+      if (isLocalMode) return;
+      try {
+        const st = await SoloHub.fetchBotAgentesStatus();
+        const dot = document.getElementById('sidebar-bot-dot');
+        const title = document.getElementById('bot-agent-status-title');
+        const sub = document.getElementById('bot-agent-status-sub');
+        const pill = document.getElementById('bot-agent-pill');
+        const iconWrap = document.getElementById('bot-status-icon-wrap');
+
+        if (st.busy) {
+          const ag = st.agents.find(a => a.isOnline && a.effectiveStatus === 'executando') || st.agents[0];
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          if (title) title.textContent = `Bot em execução (${ag ? ag.hostname || ag.agente_id : 'PC Lab'})`;
+          if (sub) sub.textContent = `Último sinal há ${ag ? ag.ageSec : 0}s • Atualizando pedidos e amostras no banco...`;
+          if (pill) {
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-bold uppercase border bg-amber-950/80 text-amber-300 border-amber-500/40';
+            pill.textContent = 'Executando';
+          }
+          if (iconWrap) iconWrap.className = 'w-10 h-10 rounded-xl bg-amber-950/60 border border-amber-500/40 flex items-center justify-center text-amber-300';
+        } else if (st.online) {
+          const ag = st.agents.find(a => a.isOnline) || st.agents[0];
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+          if (title) title.textContent = `Agente do laboratório online (${ag ? ag.hostname || ag.agente_id : 'PC Lab'})`;
+          if (sub) sub.textContent = `Pronto para receber solicitações • Último sinal há ${ag ? ag.ageSec : 0}s`;
+          if (pill) {
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-bold uppercase border bg-emerald-950/80 text-emerald-300 border-emerald-500/40';
+            pill.textContent = 'Online';
+          }
+          if (iconWrap) iconWrap.className = 'w-10 h-10 rounded-xl bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-center text-emerald-300';
+        } else {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-400 shrink-0';
+          if (title) title.textContent = 'Agente do laboratório offline';
+          if (sub) sub.innerHTML = 'Inicie <code class="bg-slate-800 px-1.5 py-0.5 rounded text-cyan-300">python bot_integracao/bot_listener.py</code> no PC do laboratório. Você já pode enfileirar pedidos — eles serão executados assim que o agente subir.';
+          if (pill) {
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-bold uppercase border bg-rose-950/80 text-rose-300 border-rose-500/40';
+            pill.textContent = 'Offline';
+          }
+          if (iconWrap) iconWrap.className = 'w-10 h-10 rounded-xl bg-rose-950/50 border border-rose-500/30 flex items-center justify-center text-rose-300';
+        }
+      } catch (err) {
+        console.warn('Erro status agente bot:', err);
+      }
+    }
+
+    async function loadBotTab() {
+      const tbody = document.getElementById('bot-jobs-tbody');
+      if (isLocalMode) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-amber-300">Configure o Supabase para acionar o bot online.</td></tr>';
+        return;
+      }
+      await refreshBotAgentBadge();
+      try {
+        const jobs = await SoloHub.fetchSolicitacoesBot({ limit: 25 });
+        if (!jobs.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhuma execução solicitada ainda. Selecione um tipo de laudo acima e clique em <strong>Ativar Bot e Atualizar Banco</strong>.</td></tr>';
+          stopBotPolling();
+          return;
+        }
+
+        tbody.innerHTML = jobs.map(j => {
+          const dt = j.solicitado_em ? new Date(j.solicitado_em).toLocaleString('pt-BR') : '—';
+          const tipoLabel = j.tipo_laudo === 'todos' ? 'Todos os 10 laudos' : getLaudoMeta(j.tipo_laudo).nome;
+          const filtros = [];
+          if (j.filtro_pedido) filtros.push('Ped: ' + j.filtro_pedido);
+          if (j.filtro_lab) filtros.push('Lab: ' + j.filtro_lab);
+          if (!filtros.length) filtros.push(`Últimos ${j.periodo_dias || 7} dias`);
+          const resumo = j.status === 'concluido'
+            ? `<span class="text-emerald-300 font-bold">+${j.total_inseridas || 0} novas</span> • <span class="text-sky-300 font-semibold">${j.total_atualizadas || 0} atualizadas</span>${j.total_erros ? ` • <span class="text-rose-400">${j.total_erros} erros</span>` : ''}`
+            : `<span class="text-slate-400">${esc(j.mensagem_status || '—')}</span>`;
+          const acao = j.status === 'pendente'
+            ? `<button onclick="handleCancelBotJob('${j.id}')" class="bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 text-[11px] font-semibold px-2.5 py-1 rounded-lg cursor-pointer">Cancelar</button>`
+            : `<span class="text-[11px] text-slate-500">${esc((j.solicitado_por_email || '').split('@')[0] || '—')}</span>`;
+          return `
+            <tr class="hover:bg-slate-800/40">
+              <td class="px-4 py-3 whitespace-nowrap text-slate-300">${esc(dt)}</td>
+              <td class="px-4 py-3 font-bold text-white whitespace-nowrap">${esc(tipoLabel)}</td>
+              <td class="px-4 py-3 text-slate-300 whitespace-nowrap">${esc(filtros.join(' | '))}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${botStatusBadge(j.status)}</td>
+              <td class="px-4 py-3">${resumo}${j.status === 'concluido' && j.mensagem_status ? `<p class="text-[10.5px] text-slate-400 mt-0.5">${esc(j.mensagem_status)}</p>` : ''}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">${acao}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const hasActive = jobs.some(j => j.status === 'pendente' || j.status === 'em_execucao');
+        const pollLbl = document.getElementById('bot-live-poll-label');
+        if (hasActive) {
+          if (pollLbl) pollLbl.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-1"></i> Acompanhando em tempo real...';
+          startBotPolling();
+        } else {
+          if (pollLbl) pollLbl.textContent = '';
+          stopBotPolling();
+          loadDashboard();
+        }
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-400">Erro ao carregar fila do bot: ${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function startBotPolling() {
+      if (botPollInterval) return;
+      botPollInterval = setInterval(() => {
+        const sec = document.getElementById('tab-bot');
+        if (sec && !sec.classList.contains('hidden')) {
+          loadBotTab();
+        } else {
+          stopBotPolling();
+        }
+      }, 3000);
+    }
+
+    function stopBotPolling() {
+      if (botPollInterval) {
+        clearInterval(botPollInterval);
+        botPollInterval = null;
+      }
+    }
+
+    async function handleTriggerBotSubmit(event) {
+      event.preventDefault();
+      if (isLocalMode) {
+        alert('Conecte ao Supabase para ativar o bot do laboratório.');
+        return;
+      }
+      const btn = document.getElementById('btn-trigger-bot');
+      const box = document.getElementById('bot-feedback-box');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Enviando solicitação...</span>';
+      box.classList.add('hidden');
+
+      try {
+        const job = await SoloHub.solicitarAtualizacaoBot({
+          tipoLaudo: document.getElementById('bot-tipo-laudo').value,
+          filtroPedido: document.getElementById('bot-filtro-pedido').value,
+          filtroLab: document.getElementById('bot-filtro-lab').value,
+          periodoDias: document.getElementById('bot-periodo-dias').value || 7
+        });
+        box.className = 'rounded-xl px-3.5 py-2.5 text-xs border bg-cyan-950/50 border-cyan-500/40 text-cyan-200';
+        box.textContent = `Solicitação #${job.id.slice(0, 8)} registrada na fila! O agente do laboratório executará a atualização do banco automaticamente.`;
+        box.classList.remove('hidden');
+        document.getElementById('bot-filtro-pedido').value = '';
+        document.getElementById('bot-filtro-lab').value = '';
+        await loadBotTab();
+      } catch (err) {
+        box.className = 'rounded-xl px-3.5 py-2.5 text-xs border bg-rose-950/60 border-rose-500/40 text-rose-200';
+        box.textContent = 'Erro ao acionar o bot: ' + (err.message || err);
+        box.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> <span>Ativar Bot e Atualizar Banco</span>';
+      }
+    }
+
+    async function handleCancelBotJob(id) {
+      try {
+        await SoloHub.cancelarSolicitacaoBot(id);
+        await loadBotTab();
+      } catch (err) {
+        alert('Erro ao cancelar: ' + err.message);
+      }
+    }
+
     function showHubUI() {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('hub-app').classList.remove('hidden');
@@ -1027,6 +1327,7 @@
         localBanner.classList.add('hidden');
         emailEl.textContent = currentSession && currentSession.user ? currentSession.user.email : 'Autenticado';
         loadDashboard();
+        refreshBotAgentBadge();
       }
 
       populateTypeSelects();

@@ -1069,6 +1069,28 @@
       const email = activeSession && activeSession.user ? activeSession.user.email : 'Logado';
       setDbStatus(`Online • ${email.split('@')[0]}`, 'emerald');
 
+      // Monta botão rápido de ativação do Bot ERP (atualiza apenas o banco, sem alterar o laudo)
+      if (typeof SoloHub.mountQuickBotTrigger === 'function') {
+        SoloHub.mountQuickBotTrigger({
+          tipoLaudo,
+          onCompleted: async () => {
+            try {
+              const rows = await SoloHub.fetchAmostras({ tipoLaudo, limit: 300 });
+              rows.forEach(r => {
+                const meta = mapDbRowToCommonMeta(r);
+                supabaseMetaCache[meta.laborId] = meta;
+                const pKey = normPedidoKey(meta.pedido);
+                if (!supabasePedidoCache[pKey]) supabasePedidoCache[pKey] = [];
+                if (!supabasePedidoCache[pKey].some(x => x.laborId === meta.laborId)) {
+                  supabasePedidoCache[pKey].push(meta);
+                }
+              });
+              setDbStatus(`${rows.length} amostras no banco`, 'emerald');
+            } catch (_) {}
+          }
+        });
+      }
+
       // Carrega URL compartilhada do Google Sheets se o módulo tiver #script-url-input
       try {
         const input = document.getElementById('script-url-input');

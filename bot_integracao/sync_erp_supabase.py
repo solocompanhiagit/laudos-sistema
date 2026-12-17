@@ -65,30 +65,35 @@ def to_iso_date(val: Any) -> Optional[str]:
     return None
 
 
-def map_tipo_laudo(raw: str, fallback: str = "foliar_dris") -> str:
-    n = normalize_header(raw)
-    if not n:
+def map_tipo_laudo(raw: str, fallback: str = "foliar_dris", servico: str = "") -> str:
+    n_tipo = normalize_header(raw)
+    n_serv = normalize_header(servico)
+    comb = f"{n_serv} {n_tipo}".strip()
+    if not comb:
         return fallback
-    if "DRIS" in n or "CND" in n:
+    if "DRIS" in comb or "CND" in comb:
         return "foliar_dris"
-    if "PECIOLO" in n:
-        return "peciolo"
-    if "FOLIAR" in n or "TECIDO" in n:
-        return "foliar"
-    if "CORROSAO" in n or "CORROSIV" in n:
-        return "corrosao"
-    if "BIOAS" in n or "ENZIM" in n:
+    if "BIOAS" in comb or "ENZIM" in comb or "ARILSULF" in comb or "BETAGLIC" in comb:
         return "bioas"
-    if "SOLO" in n or "FERTILIDADE" in n:
-        return "solo"
-    if "GRAO" in n:
-        return "graos"
-    if "ADUBO" in n or "FERTILIZ" in n or "CORRETIV" in n:
-        return "adubo"
-    if "BROMAT" in n:
-        return "bromatologia"
-    if "SUGEST" in n or "RECOMEND" in n:
+    if "CORROSAO" in comb or "CORROSIV" in comb or "SOLO AMBIENTAL" in comb:
+        return "corrosao"
+    if "SUGEST" in comb or "RECOMEND" in comb:
         return "sugestao"
+    if "BROMAT" in comb or "RACAO" in comb or "SILAGEM" in comb or "FORRAG" in comb:
+        return "bromatologia"
+    if any(k in comb for k in ("ADUBO", "FERTILIZ", "CORRETIV", "CALCARIO", "GESSO")):
+        return "adubo"
+    if "GRAO" in comb:
+        return "graos"
+    # No portal Solo & Cia, "Folha_Pecíolo" engloba foliar e pecíolo; diferenciar pelo serviço
+    if "PECIOLO" in n_serv or "SEIVA" in comb:
+        return "peciolo"
+    if n_tipo == "PECIOLO" or (n_tipo and "PECIOLO" in n_tipo and "FOLHA" not in n_tipo):
+        return "peciolo"
+    if "FOLIAR" in comb or "FOLHA" in comb or "TECIDO" in comb:
+        return "foliar"
+    if "SOLO" in comb or "FERTILIDADE" in comb:
+        return "solo"
     return fallback
 
 
@@ -135,16 +140,17 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
     header_idx = 0
     for i in range(min(len(rows), 6)):
         joined = " | ".join(normalize_header(c) for c in rows[i])
-        if any(k in joined for k in ("LAB", "INTERESSADO", "CLIENTE", "PEDIDO")):
+        if any(k in joined for k in ("LAB", "CODIGO", "INTERESSADO", "CLIENTE", "PEDIDO")):
             header_idx = i
             break
 
     headers = ["" if c is None else str(c).strip() for c in rows[header_idx]]
     col = {
-        "numero_lab": find_col(headers, ["Nº LABOR", "N LABOR", "NUMERO LAB", "LABOR", "LAB", "COD AMOSTRA"]),
+        "numero_lab": find_col(headers, ["Nº LABOR", "N LABOR", "NUMERO LAB", "LABOR", "LAB", "CODIGO", "COD AMOSTRA"]),
         "numero_pedido": find_col(headers, ["PEDIDO", "Nº PEDIDO", "N PEDIDO", "NUMERO PEDIDO", "OS", "LOTE"]),
         "codigo_erp": find_col(headers, ["COD CLIENTE", "CODIGO CLIENTE", "ID CLIENTE", "CODIGO ERP"]),
-        "cliente_nome": find_col(headers, ["INTERESSADO", "CLIENTE", "PRODUTOR", "RAZAO SOCIAL"]),
+        "cliente_nome": find_col(headers, ["INTERESSADO", "PROPRIETARIO", "CLIENTE", "PRODUTOR", "RAZAO SOCIAL"]),
+        "cliente_alt": find_col(headers, ["CLIENTE", "NOME"]),
         "cpf_cnpj": find_col(headers, ["CPF", "CNPJ", "CPF CNPJ"]),
         "consultor": find_col(headers, ["REMETENTE", "CONSULTOR", "TECNICO", "AGRONOMO"]),
         "telefone": find_col(headers, ["TELEFONE", "CELULAR", "WHATSAPP", "FONE"]),
@@ -159,12 +165,15 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
         "produtividade": find_col(headers, ["PRODUTIVIDADE"]),
         "data_entrada": find_col(headers, ["DT ENTRADA", "DATA ENTRADA", "ENTRADA"]),
         "data_coleta": find_col(headers, ["DT COLETA", "DATA COLETA", "COLETA"]),
-        "tipo_laudo": find_col(headers, ["TIPO LAUDO", "TIPO ANALISE", "ANALISE", "ENSAIO"]),
-        "obs": find_col(headers, ["OBS CAMPO", "OBSERVACAO", "OBS"]),
+        "tipo_laudo": find_col(headers, ["TIPO LAUDO", "TIPO ANALISE", "TIPO", "ANALISE", "ENSAIO"]),
+        "servico": find_col(headers, ["SERVICO"]),
+        "obs": find_col(headers, ["OBS CAMPO", "OBSERVACAO", "OBS CLIENTE", "OBS"]),
+        "obs_lab": find_col(headers, ["OBS LABORATORIO", "OBS LAB"]),
+        "obs_cli": find_col(headers, ["OBS CLIENTE"]),
     }
 
     if col["numero_lab"] == -1:
-        raise ValueError(f"Coluna de Nº LABOR/LAB não encontrada em '{file_path.name}'. Cabeçalhos: {headers}")
+        raise ValueError(f"Coluna de Nº LABOR/Código não encontrada em '{file_path.name}'. Cabeçalhos: {headers}")
 
     records: List[Dict[str, Any]] = []
     for r in rows[header_idx + 1 :]:
@@ -180,9 +189,18 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
         if not numero_lab:
             continue
 
-        cliente_nome = get_str(col["cliente_nome"]) or "CLIENTE NÃO INFORMADO"
+        primary_cli = get_str(col["cliente_nome"])
+        alt_cli = get_str(col["cliente_alt"])
+        cliente_nome = primary_cli or alt_cli or "CLIENTE NÃO INFORMADO"
+        consultor = get_str(col["consultor"]) or (alt_cli if alt_cli and alt_cli.lower() != cliente_nome.lower() else "")
         numero_pedido = get_str(col["numero_pedido"]) or f"PED-{numero_lab}"
-        tipo_laudo = map_tipo_laudo(get_str(col["tipo_laudo"]), tipo_padrao)
+        raw_tipo = get_str(col["tipo_laudo"])
+        raw_servico = get_str(col["servico"])
+        tipo_laudo = map_tipo_laudo(raw_tipo, tipo_padrao, servico=raw_servico)
+
+        obs_lab = get_str(col["obs_lab"])
+        obs_cli = get_str(col["obs_cli"])
+        obs_geral = get_str(col["obs"]) or obs_cli or obs_lab
 
         records.append(
             {
@@ -191,7 +209,7 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
                 "codigo_erp": get_str(col["codigo_erp"]) or None,
                 "cliente_nome": cliente_nome,
                 "cpf_cnpj": get_str(col["cpf_cnpj"]) or None,
-                "consultor": get_str(col["consultor"]) or None,
+                "consultor": consultor or None,
                 "telefone": get_str(col["telefone"]) or None,
                 "email": get_str(col["email"]) or None,
                 "propriedade_nome": get_str(col["propriedade_nome"]) or None,
@@ -207,7 +225,11 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
                 "origem_dados": "bot_python_erp",
                 "metadados_extras_json": {
                     "produtividade": get_str(col["produtividade"]) or None,
-                    "obs_campo": get_str(col["obs"]) or None,
+                    "obs_campo": obs_geral or None,
+                    "obs_laboratorio": obs_lab or None,
+                    "obs_cliente": obs_cli or None,
+                    "tipo_portal": raw_tipo or None,
+                    "servico_portal": raw_servico or None,
                     "arquivo_origem": file_path.name,
                 },
             }

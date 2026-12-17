@@ -510,6 +510,22 @@
     const email = activeSession && activeSession.user ? activeSession.user.email : 'Logado';
     setDbStatus(`Online • ${email.split('@')[0]}`, 'emerald');
 
+    if (typeof SoloHub.mountQuickBotTrigger === 'function') {
+      SoloHub.mountQuickBotTrigger({
+        tipoLaudo: TIPO_LAUDO,
+        onCompleted: async () => {
+          try {
+            const rows = await SoloHub.fetchAmostras({ tipoLaudo: TIPO_LAUDO, limit: 300 });
+            rows.forEach(r => {
+              const meta = mapDbRowToSampleMeta(r);
+              supabaseMetaCache[meta.laborId] = meta;
+            });
+            setDbStatus(`${rows.length} amostras no banco`, 'emerald');
+          } catch (_) {}
+        }
+      });
+    }
+
     // Carrega URL compartilhada do Google Sheets se o input local estiver vazio
     try {
       const sharedUrl = await SoloHub.getSharedSheetsUrl(TIPO_LAUDO);

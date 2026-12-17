@@ -302,3 +302,68 @@ CREATE POLICY "Equipe pode ler PDFs"
 CREATE POLICY "Equipe pode subir PDFs"
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'laudos-pdf' AND (select auth.uid()) IS NOT NULL);
+
+-- ============================================================================
+-- 6. FILA REMOTA DO BOT ERP (ATIVAÇÃO PELO SITE -> EXECUÇÃO NO PC DO LAB)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.bot_solicitacoes (
+  id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tipo_laudo           text NOT NULL
+                       CHECK (tipo_laudo IN (
+                         'todos', 'foliar_dris', 'solo', 'foliar', 'bioas', 'peciolo',
+                         'corrosao', 'graos', 'adubo', 'bromatologia', 'sugestao'
+                       )),
+  filtro_pedido        text,
+  filtro_lab           text,
+  periodo_dias         int DEFAULT 7,
+  status               text NOT NULL DEFAULT 'pendente'
+                       CHECK (status IN ('pendente', 'em_execucao', 'concluido', 'erro', 'cancelado')),
+  mensagem_status      text,
+  total_inseridas      int NOT NULL DEFAULT 0,
+  total_atualizadas    int NOT NULL DEFAULT 0,
+  total_erros          int NOT NULL DEFAULT 0,
+  log_detalhes         jsonb NOT NULL DEFAULT '[]'::jsonb,
+  solicitado_por_email text,
+  solicitado_por_uid   uuid DEFAULT auth.uid(),
+  solicitado_em        timestamptz NOT NULL DEFAULT now(),
+  iniciado_em          timestamptz,
+  finalizado_em        timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_bot_solicitacoes_status_em
+  ON public.bot_solicitacoes (status, solicitado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_bot_solicitacoes_tipo_em
+  ON public.bot_solicitacoes (tipo_laudo, solicitado_em DESC);
+
+CREATE TABLE IF NOT EXISTS public.bot_agentes (
+  agente_id            text PRIMARY KEY,
+  hostname             text,
+  status               text NOT NULL DEFAULT 'online'
+                       CHECK (status IN ('online', 'executando', 'erro', 'offline')),
+  versao               text,
+  ultimo_ping          timestamptz NOT NULL DEFAULT now(),
+  detalhes             jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+ALTER TABLE public.bot_solicitacoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bot_agentes      ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT, INSERT, UPDATE ON public.bot_solicitacoes TO authenticated;
+GRANT SELECT ON public.bot_agentes TO authenticated;
+
+CREATE POLICY "Equipe consulta solicitacoes bot" ON public.bot_solicitacoes
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "Equipe cria solicitacoes bot" ON public.bot_solicitacoes
+  FOR INSERT TO authenticated
+  WITH CHECK ((select auth.uid()) IS NOT NULL AND solicitado_por_uid = (select auth.uid()));
+
+CREATE POLICY "Equipe atualiza solicitacoes bot" ON public.bot_solicitacoes
+  FOR UPDATE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL)
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "Equipe consulta agentes bot" ON public.bot_agentes
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
