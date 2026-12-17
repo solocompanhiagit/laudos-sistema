@@ -31,10 +31,30 @@
     el.textContent = text;
   }
 
+  function normLabKey(val) {
+    return (typeof SoloHub !== 'undefined' && SoloHub.normLabKey)
+      ? SoloHub.normLabKey(val)
+      : String(val || '').trim().replace(/\.0+$/, '').replace(/^\d{4}\//, '').trim();
+  }
+
+  function cacheMeta(meta, rawLab) {
+    if (!meta) return;
+    if (meta.laborId) supabaseMetaCache[meta.laborId] = meta;
+    const raw = String(rawLab || '').trim();
+    if (raw) supabaseMetaCache[raw] = meta;
+  }
+
+  function lookupMeta(labId) {
+    if (!labId) return null;
+    const raw = String(labId).trim();
+    return supabaseMetaCache[normLabKey(raw)] || supabaseMetaCache[raw] || null;
+  }
+
   function mapDbRowToSampleMeta(row) {
     const extras = row.metadados_extras_json || {};
+    const cleanLab = normLabKey(row.numero_lab);
     return {
-      laborId: String(row.numero_lab).trim(),
+      laborId: cleanLab || String(row.numero_lab).trim(),
       pedido: String(row.numero_pedido || 'SEM-PEDIDO').trim(),
       cliente: row.cliente_nome || '***',
       propriedade: row.propriedade_nome || '***',
@@ -51,7 +71,9 @@
       obsTecnica: extras.obs_campo || '',
       _supabaseAmostraId: row.amostra_id,
       _supabaseStatus: row.amostra_status,
-      _ultimaVersaoLaudo: row.ultima_versao_laudo || 0
+      _ultimaVersaoLaudo: row.ultima_versao_laudo || 0,
+      _statusPortal: extras.status_portal || '',
+      _situacaoPortal: extras.situacao_portal || ''
     };
   }
 
@@ -79,6 +101,66 @@
     sample._supabaseAmostraId = meta._supabaseAmostraId;
     sample._supabaseStatus = meta._supabaseStatus;
     sample._ultimaVersaoLaudo = meta._ultimaVersaoLaudo;
+    sample._statusPortal = meta._statusPortal || sample._statusPortal || '';
+    sample._situacaoPortal = meta._situacaoPortal || sample._situacaoPortal || '';
+  }
+
+  function decorateReleasedOrders() {
+    if (typeof SoloHub.decorateReleasedOrdersInSidebar !== 'function') return;
+    const stats = {};
+    Object.entries(appData.orders || {}).forEach(([orderId, ids]) => {
+      const list = Array.isArray(ids) ? ids : [];
+      let releasedCount = 0;
+      const reasons = [];
+      list.forEach(id => {
+        const s = appData.samples[id];
+        const chk = SoloHub.isSampleReleased(s);
+        if (chk.released) {
+          releasedCount++;
+          if (chk.reason && !reasons.includes(chk.reason)) reasons.push(chk.reason);
+        }
+      });
+      stats[orderId] = { totalCount: list.length, releasedCount, tooltip: reasons.join(' • ') };
+    });
+    SoloHub.decorateReleasedOrdersInSidebar(stats);
+  }
+
+  function crossMatchLoadedSamples({ rerender = true } = {}) {
+    let crossed = 0;
+    const prioritizeErp = document.getElementById('chk-prioritize-erp');
+    const overwrite = prioritizeErp ? prioritizeErp.checked : true;
+    Object.values(appData.samples || {}).forEach(s => {
+      const meta = lookupMeta(s.laborId);
+      if (meta) {
+        applyErpMetadataToSample(s, meta, overwrite);
+        crossed++;
+      }
+    });
+    if (crossed > 0 && rerender) {
+      rebuildOrdersIndexFromSamples();
+      renderOrdersList();
+      renderActiveSample();
+      updateSelectedSummary();
+      setDbStatus(`${crossed} cruzadas com ERP/Bot`, 'emerald');
+    } else if (rerender) {
+      decorateReleasedOrders();
+    }
+    return crossed;
+  }
+
+  async function preloadErpCache() {
+    const rows = await SoloHub.fetchAmostras({ limit: 1000 });
+    let ownCount = 0;
+    rows.forEach(r => {
+      const meta = mapDbRowToSampleMeta(r);
+      cacheMeta(meta, r.numero_lab);
+      if (r.tipo_laudo === TIPO_LAUDO || r.tipo_laudo === 'foliar') ownCount++;
+    });
+    const crossed = crossMatchLoadedSamples({ rerender: true });
+    if (!crossed && rows.length) {
+      setDbStatus(`${ownCount || rows.length} amostras no banco`, 'emerald');
+    }
+    return rows.length;
   }
 
   function rebuildOrdersIndexFromSamples() {
@@ -131,11 +213,12 @@
 
       rows.forEach(row => {
         const meta = mapDbRowToSampleMeta(row);
-        supabaseMetaCache[meta.laborId] = meta;
+        cacheMeta(meta, row.numero_lab);
 
-        if (appData.samples[meta.laborId]) {
+        const existingKey = Object.keys(appData.samples).find(k => normLabKey(k) === meta.laborId);
+        if (existingKey) {
           // Cruza preservando teores/DRIS/CND já vindos do Sheets ou Excel!
-          applyErpMetadataToSample(appData.samples[meta.laborId], meta, true);
+          applyErpMetadataToSample(appData.samples[existingKey], meta, true);
           mergedCount++;
         } else {
           appData.samples[meta.laborId] = {
@@ -168,7 +251,9 @@
             cndAvailable: false,
             _supabaseAmostraId: meta._supabaseAmostraId,
             _supabaseStatus: meta._supabaseStatus,
-            _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+            _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+            _statusPortal: meta._statusPortal || '',
+            _situacaoPortal: meta._situacaoPortal || ''
           };
           appData.selectedSamples[meta.laborId] = false;
           addedCount++;
@@ -373,6 +458,7 @@
 
       sample._supabaseStatus = 'emitida';
       sample._ultimaVersaoLaudo = row.versao;
+      decorateReleasedOrders();
       setDbStatus(`Arquivado v${row.versao} (#${sample.laborId})`, 'emerald');
 
       const abrirPdf = confirm(
@@ -448,28 +534,42 @@
   // HOOKS NÃO-INVASIVOS EM processSpreadsheetData E syncWithGoogleSheets
   // ==========================================================================
   function installNonInvasiveHooks() {
+    if (typeof window.renderOrdersList === 'function') {
+      const origRenderList = window.renderOrdersList;
+      window.renderOrdersList = function (...args) {
+        const res = origRenderList.apply(this, args);
+        decorateReleasedOrders();
+        return res;
+      };
+    }
+
     if (typeof window.processSpreadsheetData === 'function') {
       const origProcess = window.processSpreadsheetData;
-      window.processSpreadsheetData = function (...args) {
-        const res = origProcess.apply(this, args);
-        // Após carregar Sheets/Excel, cruza automaticamente metadados do ERP em cache pelo Nº LAB
-        let crossed = 0;
-        const prioritizeErp = document.getElementById('chk-prioritize-erp');
-        const overwrite = prioritizeErp ? prioritizeErp.checked : true;
-        Object.values(appData.samples).forEach(s => {
-          const meta = supabaseMetaCache[s.laborId];
-          if (meta) {
-            applyErpMetadataToSample(s, meta, overwrite);
-            crossed++;
+      window.processSpreadsheetData = function (rowsDados, rowsTeores, ...rest) {
+        let dados = Array.isArray(rowsDados) ? rowsDados.slice() : [];
+        if (Array.isArray(rowsTeores) && rowsTeores.length >= 2 && Object.keys(supabaseMetaCache).length > 0) {
+          if (dados.length < 1) {
+            dados = [['Nº LABOR', 'INTERESSADO', 'PROPRIEDADE', 'MUNICÍPIO', 'ESTADO', 'REMETENTE', 'TALHÃO', 'CULTURA', 'PRODUTIVIDADE', 'VARIEDADE', 'DT. ENTRADA', 'DT. COLETA', 'DT. EMISSÃO', 'PEDIDO', 'ESTÁDIO / TECIDO']];
           }
-        });
-        if (crossed > 0) {
-          rebuildOrdersIndexFromSamples();
-          renderOrdersList();
-          renderActiveSample();
-          updateSelectedSummary();
-          setDbStatus(`${crossed} cruzadas com ERP`, 'emerald');
+          const existingLabs = new Set(dados.slice(1).map(r => normLabKey(r && r[0])).filter(Boolean));
+          const todayBr = new Date().toLocaleDateString('pt-BR');
+          rowsTeores.slice(1).forEach(rt => {
+            const rawLab = rt && rt[0] !== undefined ? String(rt[0]).trim() : '';
+            const k = normLabKey(rawLab);
+            if (!k || existingLabs.has(k)) return;
+            const meta = lookupMeta(rawLab);
+            if (meta) {
+              dados.push([
+                rawLab, meta.cliente, meta.propriedade, meta.municipio, meta.estado,
+                meta.remetente, meta.talhao, meta.cultura, meta.produtividade, meta.variedade,
+                meta.dtEntrada, meta.dtColeta, todayBr, meta.pedido, meta.estadioTecido
+              ]);
+              existingLabs.add(k);
+            }
+          });
         }
+        const res = origProcess.apply(this, [dados, rowsTeores, ...rest]);
+        crossMatchLoadedSamples({ rerender: true });
         return res;
       };
     }
@@ -514,14 +614,7 @@
       SoloHub.mountQuickBotTrigger({
         tipoLaudo: TIPO_LAUDO,
         onCompleted: async () => {
-          try {
-            const rows = await SoloHub.fetchAmostras({ tipoLaudo: TIPO_LAUDO, limit: 300 });
-            rows.forEach(r => {
-              const meta = mapDbRowToSampleMeta(r);
-              supabaseMetaCache[meta.laborId] = meta;
-            });
-            setDbStatus(`${rows.length} amostras no banco`, 'emerald');
-          } catch (_) {}
+          try { await preloadErpCache(); } catch (_) {}
         }
       });
     }
@@ -543,18 +636,11 @@
     if (laudoId) {
       await openArchivedLaudoById(laudoId);
     } else if (labParam) {
+      await preloadErpCache().catch(() => {});
       await loadSamplesFromSupabase({ selectLab: labParam, silent: true });
     } else {
-      // Pré-carrega o cache de metadados do ERP em segundo plano para cruzar automaticamente com Sheets/Excel
       try {
-        const rows = await SoloHub.fetchAmostras({ tipoLaudo: TIPO_LAUDO, limit: 300 });
-        rows.forEach(r => {
-          const meta = mapDbRowToSampleMeta(r);
-          supabaseMetaCache[meta.laborId] = meta;
-        });
-        if (rows.length) {
-          setDbStatus(`${rows.length} amostras no banco`, 'emerald');
-        }
+        await preloadErpCache();
       } catch (_) {}
     }
   });

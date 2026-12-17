@@ -1087,6 +1087,100 @@
     refreshAgentIndicator();
   }
 
+  // ==========================================================================
+  // UTILITÁRIOS DE NORMALIZAÇÃO E MARCADOR DE PEDIDOS LIBERADOS NA SIDEBAR
+  // ==========================================================================
+  function normLabKey(val) {
+    return String(val || '').trim().replace(/\.0+$/, '').replace(/^\d{4}\//, '').trim();
+  }
+
+  function isSampleReleased(rec) {
+    if (!rec) return { released: false, reason: '' };
+    if (rec._supabaseStatus === 'emitida' || Number(rec._ultimaVersaoLaudo || 0) > 0) {
+      const v = Number(rec._ultimaVersaoLaudo || 0);
+      return {
+        released: true,
+        reason: v > 0 ? `Laudo emitido e arquivado (v${v})` : 'Laudo emitido no sistema'
+      };
+    }
+    const stPortal = String(rec._statusPortal || '').trim().toUpperCase();
+    const sitPortal = String(rec._situacaoPortal || '').trim().toUpperCase();
+    if (stPortal.includes('FINALIZ') || stPortal.includes('LIBERAD') || sitPortal.includes('FINALIZ') || sitPortal.includes('LIBERAD')) {
+      return {
+        released: true,
+        reason: `Liberado no portal (${rec._statusPortal || rec._situacaoPortal})`
+      };
+    }
+    return { released: false, reason: '' };
+  }
+
+  function decorateReleasedOrdersInSidebar(orderStatsMap) {
+    if (typeof document === 'undefined' || !orderStatsMap) return;
+    const listEl = document.getElementById('orders-list');
+    if (!listEl) return;
+
+    // Mapa auxiliar normalizado (sem espaços extras)
+    const lookup = {};
+    Object.keys(orderStatsMap).forEach(k => {
+      lookup[String(k).trim()] = orderStatsMap[k];
+      lookup[normLabKey(k)] = orderStatsMap[k];
+    });
+
+    const cards = Array.from(listEl.children);
+    cards.forEach(card => {
+      if (!card || card.nodeType !== 1) return;
+      let orderKey = card.getAttribute('data-order-id');
+      if (!orderKey) {
+        const clickable = card.querySelector('[onclick*="toggleOrder"], [onclick*="setActiveOrder"]');
+        if (clickable) {
+          const oc = clickable.getAttribute('onclick') || '';
+          const m = oc.match(/['"]([^'"]+)['"]/);
+          if (m) orderKey = m[1];
+        }
+      }
+      if (!orderKey) return;
+
+      const stats = lookup[String(orderKey).trim()] || lookup[normLabKey(orderKey)];
+      card.querySelectorAll('.solo-released-badge').forEach(el => el.remove());
+
+      if (!stats || !stats.releasedCount) {
+        if (card.dataset.soloReleasedDecorated) {
+          card.style.borderLeft = '';
+          delete card.dataset.soloReleasedDecorated;
+        }
+        return;
+      }
+
+      const allReleased = stats.releasedCount >= stats.totalCount;
+      card.dataset.soloReleasedDecorated = '1';
+      card.style.borderLeft = allReleased ? '3px solid #10b981' : '3px solid #f59e0b';
+
+      const badge = document.createElement('span');
+      badge.className = 'solo-released-badge';
+      badge.title = stats.tooltip || (allReleased ? 'Pedido liberado' : `${stats.releasedCount} de ${stats.totalCount} amostras liberadas`);
+      badge.style.cssText =
+        'display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;' +
+        'font-size:9px;font-weight:800;letter-spacing:0.02em;text-transform:uppercase;white-space:nowrap;' +
+        'margin-left:6px;vertical-align:middle;' +
+        (allReleased
+          ? 'background:rgba(16,185,129,0.22);color:#6ee7b7;border:1px solid rgba(16,185,129,0.5);'
+          : 'background:rgba(245,158,11,0.2);color:#fcd34d;border:1px solid rgba(245,158,11,0.45);');
+      badge.innerHTML = allReleased
+        ? '<i class="fa-solid fa-circle-check" style="font-size:8.5px;"></i> Liberado'
+        : `<i class="fa-solid fa-clock" style="font-size:8.5px;"></i> ${stats.releasedCount}/${stats.totalCount} lib.`;
+
+      // Insere no cabeçalho do card (tenta .order-title, .font-bold ou primeiro bloco de cabeçalho)
+      const target =
+        card.querySelector('.order-title') ||
+        card.querySelector('.font-bold') ||
+        card.querySelector('span') ||
+        card.firstElementChild;
+      if (target) {
+        target.appendChild(badge);
+      }
+    });
+  }
+
   global.SoloHub = {
     LAUDOS_CATALOG,
     getEffectiveConfig,
@@ -1113,6 +1207,9 @@
     cancelarSolicitacaoBot,
     fetchBotAgentesStatus,
     mountQuickBotTrigger,
+    normLabKey,
+    isSampleReleased,
+    decorateReleasedOrdersInSidebar,
     isoToBrDate,
     toIsoDate
   };

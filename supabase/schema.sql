@@ -351,6 +351,18 @@ ALTER TABLE public.bot_agentes      ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE ON public.bot_solicitacoes TO authenticated;
 GRANT SELECT ON public.bot_agentes TO authenticated;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.clientes,
+  public.propriedades,
+  public.pedidos,
+  public.amostras,
+  public.laudos_emitidos,
+  public.integracoes_sheets,
+  public.bot_solicitacoes,
+  public.bot_agentes
+TO service_role;
+GRANT SELECT ON public.vw_amostras_completas TO service_role;
+
 CREATE POLICY "Equipe consulta solicitacoes bot" ON public.bot_solicitacoes
   FOR SELECT TO authenticated
   USING ((select auth.uid()) IS NOT NULL);

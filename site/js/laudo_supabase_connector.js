@@ -61,6 +61,25 @@
     el.textContent = text;
   }
 
+  function cacheMeta(meta) {
+    if (!meta) return;
+    if (meta.laborId) supabaseMetaCache[meta.laborId] = meta;
+    if (meta.rawLab) supabaseMetaCache[meta.rawLab] = meta;
+    const pKey = normPedidoKey(meta.pedido);
+    if (pKey) {
+      if (!supabasePedidoCache[pKey]) supabasePedidoCache[pKey] = [];
+      if (!supabasePedidoCache[pKey].some(x => x.laborId === meta.laborId)) {
+        supabasePedidoCache[pKey].push(meta);
+      }
+    }
+  }
+
+  function lookupMeta(labId) {
+    if (!labId) return null;
+    const raw = String(labId).trim();
+    return supabaseMetaCache[normLabKey(raw)] || supabaseMetaCache[raw] || null;
+  }
+
   function mapDbRowToCommonMeta(row) {
     const extras = row.metadados_extras_json || {};
     const rawLab = String(row.numero_lab || '').trim();
@@ -87,7 +106,9 @@
       material: extras.material || row.estadio_ou_profundidade || '',
       _supabaseAmostraId: row.amostra_id,
       _supabaseStatus: row.amostra_status,
-      _ultimaVersaoLaudo: row.ultima_versao_laudo || 0
+      _ultimaVersaoLaudo: row.ultima_versao_laudo || 0,
+      _statusPortal: extras.status_portal || '',
+      _situacaoPortal: extras.situacao_portal || ''
     };
   }
 
@@ -139,7 +160,9 @@
           teores: {},
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
 
       case 'foliar':
@@ -160,7 +183,9 @@
           teores: {},
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
 
       case 'bioas':
@@ -184,7 +209,9 @@
           teores: {},
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
 
       case 'peciolo': {
@@ -212,7 +239,9 @@
           teores,
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
       }
 
@@ -236,7 +265,9 @@
           },
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
 
       case 'adubo': {
@@ -259,6 +290,8 @@
         base._supabaseAmostraId = meta._supabaseAmostraId;
         base._supabaseStatus = meta._supabaseStatus;
         base._ultimaVersaoLaudo = meta._ultimaVersaoLaudo;
+        base._statusPortal = meta._statusPortal || '';
+        base._situacaoPortal = meta._situacaoPortal || '';
         return base;
       }
 
@@ -282,7 +315,9 @@
           },
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
 
       case 'sugestao': {
@@ -320,7 +355,9 @@
           },
           _supabaseAmostraId: meta._supabaseAmostraId,
           _supabaseStatus: meta._supabaseStatus,
-          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo
+          _ultimaVersaoLaudo: meta._ultimaVersaoLaudo,
+          _statusPortal: meta._statusPortal || '',
+          _situacaoPortal: meta._situacaoPortal || ''
         };
       }
     }
@@ -397,6 +434,8 @@
     rec._supabaseAmostraId = meta._supabaseAmostraId;
     rec._supabaseStatus = meta._supabaseStatus;
     rec._ultimaVersaoLaudo = meta._ultimaVersaoLaudo;
+    rec._statusPortal = meta._statusPortal || rec._statusPortal || '';
+    rec._situacaoPortal = meta._situacaoPortal || rec._situacaoPortal || '';
   }
 
   function rebuildOrdersStructure(tipo) {
@@ -819,6 +858,7 @@
         r._ultimaVersaoLaudo = row.versao;
       });
 
+      decorateReleasedOrders(tipo);
       setDbStatus(`Arquivado v${row.versao} (#${row.numero_lab})`, 'emerald');
 
       const abrirPdf = confirm(
@@ -950,8 +990,90 @@
   }
 
   // ==========================================================================
+  // MARCADOR VISUAL DE PEDIDOS LIBERADOS NA LISTA LATERAL (#orders-list)
+  // ==========================================================================
+  function decorateReleasedOrders(tipo) {
+    if (typeof SoloHub.decorateReleasedOrdersInSidebar !== 'function' || typeof appData === 'undefined') return;
+    const stats = {};
+
+    const addSampleToOrder = (orderKey, sampleObj) => {
+      const k = String(orderKey || '').trim();
+      if (!k) return;
+      if (!stats[k]) stats[k] = { totalCount: 0, releasedCount: 0, reasons: [] };
+      stats[k].totalCount++;
+      const chk = SoloHub.isSampleReleased(sampleObj);
+      if (chk.released) {
+        stats[k].releasedCount++;
+        if (chk.reason && !stats[k].reasons.includes(chk.reason)) stats[k].reasons.push(chk.reason);
+      }
+    };
+
+    if (tipo === 'adubo' || tipo === 'sugestao') {
+      Object.entries(appData.orders || {}).forEach(([orderKey, ord]) => {
+        addSampleToOrder(orderKey, ord);
+      });
+    } else if (tipo === 'graos') {
+      Object.values(appData.samples || {}).forEach(s => {
+        const ped = String(s.pedido || '').trim() || 'Sem Pedido';
+        addSampleToOrder(ped, s);
+      });
+    } else if (tipo === 'peciolo') {
+      Object.entries(appData.orders || {}).forEach(([orderKey, ids]) => {
+        (Array.isArray(ids) ? ids : []).forEach(id => addSampleToOrder(orderKey, appData.samples[id]));
+      });
+    } else {
+      // solo, foliar, bioas, bromatologia (orders[pedidoId] = [sampleObj, ...])
+      Object.entries(appData.orders || {}).forEach(([orderKey, samples]) => {
+        (Array.isArray(samples) ? samples : []).forEach(s => addSampleToOrder(orderKey, s));
+      });
+    }
+
+    Object.values(stats).forEach(st => {
+      st.tooltip = st.reasons.join(' • ');
+    });
+    SoloHub.decorateReleasedOrdersInSidebar(stats);
+  }
+
+  // ==========================================================================
   // CRUZAMENTO AUTOMÁTICO PÓS-IMPORTAÇÃO (SHEETS / EXCEL)
   // ==========================================================================
+  function injectMissingBotHeadersIntoDados(tipo, rowsDados, rowsTeores) {
+    let dados = Array.isArray(rowsDados) ? rowsDados.slice() : [];
+    if (!Array.isArray(rowsTeores) || rowsTeores.length < 2 || Object.keys(supabaseMetaCache).length === 0) {
+      return dados;
+    }
+
+    const todayBr = new Date().toLocaleDateString('pt-BR');
+    if (dados.length < 1) {
+      if (tipo === 'solo') {
+        dados = [['Nº LABOR', 'INTERESSADO', 'PROPRIEDADE', 'MUNICÍPIO', 'ESTADO', 'REMETENTE', 'TALHÃO', 'CULTURA', 'DT. ENTRADA', 'DT. COLETA', 'DT. EMISSÃO', 'PEDIDO', 'PROFUNDIDADE']];
+      } else if (tipo === 'foliar') {
+        dados = [['Nº LABOR', 'INTERESSADO', 'PROPRIEDADE', 'MUNICÍPIO', 'ESTADO', 'REMETENTE', 'TALHÃO', 'CULTURA', 'PRODUTIVIDADE', 'VARIEDADE', 'DT. ENTRADA', 'DT. COLETA', 'DT. EMISSÃO', 'PEDIDO']];
+      } else if (tipo === 'peciolo') {
+        dados = [['Nº LABOR', 'PEDIDO', 'INTERESSADO', 'PROPRIEDADE', 'MUNICÍPIO', 'UF', 'REMETENTE', 'AMOSTRA', 'CULTURA', 'VARIEDADE', 'ESTÁDIO', 'PLANTIO', 'ENTRADA', 'EMERGÊNCIA', 'EMISSÃO', 'OBSERVACAO']];
+      }
+    }
+
+    const existingLabs = new Set(dados.slice(1).map(r => normLabKey(r && r[0])).filter(Boolean));
+    rowsTeores.slice(1).forEach(rt => {
+      const rawLab = rt && rt[0] !== undefined ? String(rt[0]).trim() : '';
+      const k = normLabKey(rawLab);
+      if (!k || existingLabs.has(k)) return;
+      const meta = lookupMeta(rawLab);
+      if (!meta) return;
+
+      if (tipo === 'solo') {
+        dados.push([rawLab, meta.cliente, meta.propriedade, meta.municipio, meta.estado, meta.remetente, meta.talhao, meta.cultura || 'SOJA', meta.dtEntrada, meta.dtColeta, todayBr, meta.pedido, meta.estadio || '0-20 cm']);
+      } else if (tipo === 'foliar') {
+        dados.push([rawLab, meta.cliente, meta.propriedade, meta.municipio, meta.estado, meta.remetente, meta.talhao, meta.cultura || 'SOJA', meta.produtividade || '', meta.variedade || '***', meta.dtEntrada, meta.dtColeta, todayBr, meta.pedido]);
+      } else if (tipo === 'peciolo') {
+        dados.push([rawLab, meta.pedido, meta.cliente, meta.propriedade, meta.municipio, meta.estado, meta.remetente, meta.talhao || 'NORMAL', meta.cultura || 'Soja', meta.variedade || '***', meta.estadio || 'R3', '***', meta.dtEntrada, '***', todayBr, meta.obsCampo || '']);
+      }
+      existingLabs.add(k);
+    });
+    return dados;
+  }
+
   function crossMatchLoadedRecordsWithCache() {
     if (isCrossMatching || typeof appData === 'undefined') return 0;
     const hasMeta = Object.keys(supabaseMetaCache).length > 0;
@@ -966,7 +1088,7 @@
 
       if (tipo === 'adubo') {
         Object.values(appData.orders || {}).forEach(ord => {
-          const meta = supabaseMetaCache[normLabKey(ord.laborId)];
+          const meta = lookupMeta(ord.laborId);
           if (meta) {
             applyErpMetadataToRecord(tipo, ord, meta, overwrite);
             crossed++;
@@ -982,7 +1104,7 @@
         });
       } else {
         Object.values(appData.samples || {}).forEach(s => {
-          const meta = supabaseMetaCache[normLabKey(s.laborId || s.id)];
+          const meta = lookupMeta(s.laborId || s.id);
           if (meta) {
             applyErpMetadataToRecord(tipo, s, meta, overwrite);
             crossed++;
@@ -992,7 +1114,7 @@
       }
 
       if (crossed > 0) {
-        setDbStatus(`${crossed} cruzadas com ERP`, 'emerald');
+        setDbStatus(`${crossed} cruzadas com ERP/Bot`, 'emerald');
       }
     } finally {
       isCrossMatching = false;
@@ -1000,7 +1122,42 @@
     return crossed;
   }
 
+  async function preloadGlobalErpCache(tipoLaudo) {
+    const rows = await SoloHub.fetchAmostras({ limit: 1000 });
+    let ownCount = 0;
+    rows.forEach(r => {
+      const meta = mapDbRowToCommonMeta(r);
+      cacheMeta(meta);
+      if (r.tipo_laudo === tipoLaudo) ownCount++;
+    });
+
+    // Crucial: se auto-sync do Google Sheets já terminou antes do Supabase, aplica os cabeçalhos do Bot agora!
+    const crossed = crossMatchLoadedRecordsWithCache();
+    if (crossed > 0) {
+      refreshUI(tipoLaudo);
+    } else {
+      decorateReleasedOrders(tipoLaudo);
+      if (rows.length) {
+        setDbStatus(`${ownCount || rows.length} amostras no banco`, 'emerald');
+      }
+    }
+    return rows.length;
+  }
+
   function installHooks(tipo) {
+    // Decora sempre os pedidos liberados após renderOrdersList em TODOS os modelos
+    if (typeof global.renderOrdersList === 'function') {
+      const origRenderList = global.renderOrdersList;
+      global.renderOrdersList = function (...args) {
+        if (tipo === 'bromatologia') {
+          crossMatchLoadedRecordsWithCache();
+        }
+        const res = origRenderList.apply(this, args);
+        decorateReleasedOrders(tipo);
+        return res;
+      };
+    }
+
     const hookCandidates = {
       solo: ['processSpreadsheetData'],
       foliar: ['processSpreadsheetData'],
@@ -1008,7 +1165,7 @@
       peciolo: ['processSpreadsheetData'],
       graos: ['applyImportedSamples'],
       adubo: ['processSpreadsheetData'],
-      bromatologia: ['renderOrdersList'],
+      bromatologia: [],
       sugestao: ['processSpreadsheetData']
     };
 
@@ -1016,22 +1173,27 @@
     fns.forEach(fnName => {
       if (typeof global[fnName] !== 'function') return;
       const orig = global[fnName];
-      if (fnName === 'renderOrdersList') {
-        // Para módulos sem função de parsing dedicada (bromatologia), cruza antes de renderizar
-        global[fnName] = function (...args) {
-          crossMatchLoadedRecordsWithCache();
-          return orig.apply(this, args);
-        };
-      } else {
-        global[fnName] = function (...args) {
-          const res = orig.apply(this, args);
-          const crossed = crossMatchLoadedRecordsWithCache();
-          if (crossed > 0) {
-            refreshUI(tipo);
+      global[fnName] = function (...args) {
+        let callArgs = args;
+        // Injeta cabeçalhos do Bot/Supabase para Nº LABs presentes em VAL. TEORES mas ausentes em DADOS DO PEDIDO
+        if (fnName === 'processSpreadsheetData') {
+          if ((tipo === 'solo' || tipo === 'foliar') && args.length >= 3) {
+            callArgs = args.slice();
+            callArgs[1] = injectMissingBotHeadersIntoDados(tipo, args[1], args[2]);
+          } else if (tipo === 'peciolo' && args.length >= 2) {
+            callArgs = args.slice();
+            callArgs[0] = injectMissingBotHeadersIntoDados(tipo, args[0], args[1]);
           }
-          return res;
-        };
-      }
+        }
+        const res = orig.apply(this, callArgs);
+        const crossed = crossMatchLoadedRecordsWithCache();
+        if (crossed > 0) {
+          refreshUI(tipo);
+        } else {
+          decorateReleasedOrders(tipo);
+        }
+        return res;
+      };
     });
 
     // Compartilha URL do Google Sheets pela equipe no Supabase
@@ -1074,19 +1236,7 @@
         SoloHub.mountQuickBotTrigger({
           tipoLaudo,
           onCompleted: async () => {
-            try {
-              const rows = await SoloHub.fetchAmostras({ tipoLaudo, limit: 300 });
-              rows.forEach(r => {
-                const meta = mapDbRowToCommonMeta(r);
-                supabaseMetaCache[meta.laborId] = meta;
-                const pKey = normPedidoKey(meta.pedido);
-                if (!supabasePedidoCache[pKey]) supabasePedidoCache[pKey] = [];
-                if (!supabasePedidoCache[pKey].some(x => x.laborId === meta.laborId)) {
-                  supabasePedidoCache[pKey].push(meta);
-                }
-              });
-              setDbStatus(`${rows.length} amostras no banco`, 'emerald');
-            } catch (_) {}
+            try { await preloadGlobalErpCache(tipoLaudo); } catch (_) {}
           }
         });
       }
@@ -1107,21 +1257,11 @@
       if (laudoId) {
         await openArchivedLaudoById(laudoId);
       } else if (labParam) {
+        await preloadGlobalErpCache(tipoLaudo).catch(() => {});
         await loadFromDb({ selectLab: labParam, silent: true });
       } else {
-        // Pré-carrega cache ERP em background para cruzamento imediato ao importar Sheets/Excel
         try {
-          const rows = await SoloHub.fetchAmostras({ tipoLaudo, limit: 300 });
-          rows.forEach(r => {
-            const meta = mapDbRowToCommonMeta(r);
-            supabaseMetaCache[meta.laborId] = meta;
-            const pKey = normPedidoKey(meta.pedido);
-            if (!supabasePedidoCache[pKey]) supabasePedidoCache[pKey] = [];
-            supabasePedidoCache[pKey].push(meta);
-          });
-          if (rows.length) {
-            setDbStatus(`${rows.length} amostras no banco`, 'emerald');
-          }
+          await preloadGlobalErpCache(tipoLaudo);
         } catch (_) {}
       }
     };

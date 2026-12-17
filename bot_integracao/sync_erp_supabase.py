@@ -170,6 +170,8 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
         "obs": find_col(headers, ["OBS CAMPO", "OBSERVACAO", "OBS CLIENTE", "OBS"]),
         "obs_lab": find_col(headers, ["OBS LABORATORIO", "OBS LAB"]),
         "obs_cli": find_col(headers, ["OBS CLIENTE"]),
+        "status_portal": find_col(headers, ["STATUS"]),
+        "situacao_portal": find_col(headers, ["SITUACAO"]),
     }
 
     if col["numero_lab"] == -1:
@@ -230,6 +232,8 @@ def parse_erp_file(file_path: Path, tipo_padrao: str) -> List[Dict[str, Any]]:
                     "obs_cliente": obs_cli or None,
                     "tipo_portal": raw_tipo or None,
                     "servico_portal": raw_servico or None,
+                    "status_portal": get_str(col["status_portal"]) or None,
+                    "situacao_portal": get_str(col["situacao_portal"]) or None,
                     "arquivo_origem": file_path.name,
                 },
             }
